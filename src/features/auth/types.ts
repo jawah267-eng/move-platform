@@ -10,9 +10,16 @@ export type LoginValues = {
   password: string
 }
 
+export type AccountType = 'renter' | 'office'
+
 export type RegisterValues = {
+  accountType: AccountType
   firstName: string
   lastName: string
+  officeName: string
+  licenseNumber: string
+  phone: string
+  city: string
   email: string
   password: string
   confirmPassword: string
