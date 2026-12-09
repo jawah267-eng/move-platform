@@ -23,6 +23,12 @@ npm run lint     # lint
 npm run preview  # preview the production build
 ```
 
+## Design system
+
+Visual identity, color tokens, typography, spacing, motion, and RTL rules are
+documented in [`docs/design-system.md`](docs/design-system.md). Read it before
+adding a new page so every screen keeps the same rhythm and palette.
+
 ## Routes
 
 | Route           | Page                                        |
@@ -56,6 +62,8 @@ Auth is a local mock in `src/features/auth`:
 ## Structure
 
 ```
+docs/
+  design-system.md  colors, type scale, spacing, motion, and RTL rules
 src/
   components/     layout, sections, motion, and UI primitives
   features/auth/  mock auth service, context, validation
