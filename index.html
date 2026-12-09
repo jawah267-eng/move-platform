@@ -1,13 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>move-platform</title>
+    <meta name="theme-color" content="#F1EFE8" />
+    <meta
+      name="description"
+      content="AERA is a private car-rental platform for the drives that matter. Self-drive electric cars in Latakia, fixed daily rates, and one clear agreement before every mile."
+    />
+    <meta property="og:title" content="AERA — Private Car Rental, Composed" />
+    <meta
+      property="og:description"
+      content="A considered car-rental platform for the drives that matter. Self-drive electric cars, agreed in writing."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1603584173870-7f23fdae1b7a?auto=format&fit=crop&w=1600&q=80" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <title>AERA — Private Car Rental, Composed</title>
+    <script>
+      // Apply the stored language before the first paint so the document
+      // direction is correct on load and never flashes the wrong side.
+      try {
+        var stored = localStorage.getItem('aera.lang');
+        var lang = stored === 'en' || stored === 'ar' ? stored : 'ar';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,16 +1,68 @@
-# React + Vite
+# AERA
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A bilingual (Arabic-first) public website for AERA, a private self-drive car
+rental platform in Latakia, Syria. The site covers the brand story, how the
+rental process works, the rental agreement, and a preview sign-in / sign-up
+flow. There are no dashboards or booking-management screens.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 + TypeScript (Vite)
+- Tailwind CSS v4
+- React Router 7
+- Motion (Framer Motion) for cinematic entrances and scroll reveals
+- lucide-react icons
 
-## React Compiler
+## Scripts
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm install
+npm run dev      # local dev server
+npm run build    # type-check and production build
+npm run lint     # lint
+npm run preview  # preview the production build
+```
 
-## Expanding the ESLint configuration
+## Routes
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Route           | Page                                        |
+| --------------- | ------------------------------------------- |
+| `/`             | Landing (hero, manifesto, process, etc.)    |
+| `/how-it-works` | Rental process and agreement walkthrough    |
+| `/about`        | Brand story, principles, and locations      |
+| `/legal`        | Terms summary and privacy notes             |
+| `/login`        | Sign in                                     |
+| `/register`     | Create an account                           |
+| `*`             | 404                                         |
+
+## Language and direction
+
+- Arabic (RTL) is the default; the header toggle switches to English (LTR).
+- The preference is stored in `localStorage` under `aera.lang` and applied to
+  `<html lang dir>` before first paint (see the inline script in `index.html`).
+- All copy lives in `src/i18n/en.ts` (canonical shape) and `src/i18n/ar.ts`.
+- Arabic uses Amiri for display and IBM Plex Sans Arabic for UI; English uses
+  Instrument Serif and Inter.
+
+## Auth preview
+
+Auth is a local mock in `src/features/auth`:
+
+- Any valid email with an 8+ character password succeeds.
+- `error@aera.travel` fails sign-in.
+- `taken@aera.travel` fails registration.
+- The session is kept in `localStorage` under `aera.session.v1`.
+
+## Structure
+
+```
+src/
+  components/     layout, sections, motion, and UI primitives
+  features/auth/  mock auth service, context, validation
+  i18n/           dictionaries, provider, language toggle context
+  lib/            content data, images, motion helpers, hooks
+  pages/          route components
+```
+
+Business logic (auth, validation) is kept out of presentation components so the
+mock service can be replaced by a NestJS API without touching the pages.
