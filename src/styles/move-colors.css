@@ -1,0 +1,48 @@
+/*
+ * MOVE Platform — Color System
+ * Palette extracted from the team's reference image.
+ * Import this file in src/main.jsx or src/index.css.
+ */
+
+:root {
+  /* Brand palette */
+  --color-ivory: #F2EBDD;
+  --color-sage: #78947F;
+  --color-emerald: #185844;
+  --color-forest: #102F27;
+  --color-antique-gold: #B08A4F;
+
+  /* Semantic colors */
+  --color-background: var(--color-ivory);
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #E8E1D3;
+  --color-primary: var(--color-emerald);
+  --color-primary-hover: var(--color-forest);
+  --color-secondary: var(--color-sage);
+  --color-accent: var(--color-antique-gold);
+
+  /* Text */
+  --color-text: var(--color-forest);
+  --color-text-muted: #52665A;
+  --color-text-on-dark: var(--color-ivory);
+
+  /* Borders and states */
+  --color-border: #D7D0C2;
+  --color-success: #185844;
+  --color-warning: #B08A4F;
+  --color-danger: #A33D35;
+  --color-focus: #78947F;
+}
+
+/* Optional basic page defaults */
+body {
+  background-color: var(--color-background);
+  color: var(--color-text);
+}
+
+/*
+ * Usage examples:
+ * background: var(--color-primary);
+ * color: var(--color-text-on-dark);
+ * border: 1px solid var(--color-border);
+ */
