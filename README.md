@@ -3,7 +3,8 @@
 A bilingual (Arabic-first) public website for AERA, a private self-drive car
 rental platform in Latakia, Syria. The site covers the brand story, how the
 rental process works, the rental agreement, and a preview sign-in / sign-up
-flow. There are no dashboards or booking-management screens.
+flow. A scoped internal dispute-resolution preview sits alongside the public
+pages and is not linked from the public navigation.
 
 ## Stack
 
@@ -39,6 +40,9 @@ adding a new page so every screen keeps the same rhythm and palette.
 | `/legal`        | Terms summary and privacy notes             |
 | `/login`        | Sign in                                     |
 | `/register`     | Create an account                           |
+| `/disputes`     | Internal dispute desk (dashboard)           |
+| `/disputes/list` | Dispute register                           |
+| `/disputes/:disputeId` | Case file (evidence, statements, review) |
 | `*`             | 404                                         |
 
 ## Language and direction
@@ -59,6 +63,21 @@ Auth is a local mock in `src/features/auth`:
 - `taken@aera.travel` fails registration.
 - The session is kept in `localStorage` under `aera.session.v1`.
 
+## Dispute resolution preview
+
+`src/features/disputes` is a self-contained, bilingual internal module with
+mock data for ten representative cases (damage, fuel/charge, mileage, deposit,
+pre-existing damage, late return, insurance). It includes a dashboard, a
+filterable register, and a case file with evidence comparison, statements,
+status changes, internal notes, and reviewer recommendations.
+
+- Data is seeded in `data/mockDisputes.ts` and joined to `data/mockBookings.ts`.
+- Changes persist in `localStorage` under `aera.disputes.v1`.
+- UI code calls the async `services/disputeService.ts` boundary only, so the
+  localStorage repository can be replaced by NestJS HTTP calls later.
+- The module is not exposed in the public header or footer and adds no auth
+  mechanism of its own.
+
 ## Structure
 
 ```
@@ -67,6 +86,7 @@ docs/
 src/
   components/     layout, sections, motion, and UI primitives
   features/auth/  mock auth service, context, validation
+  features/disputes/  dispute desk: data, service, context, pages, components
   i18n/           dictionaries, provider, language toggle context
   lib/            content data, images, motion helpers, hooks
   pages/          route components
