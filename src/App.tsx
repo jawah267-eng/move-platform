@@ -12,6 +12,16 @@ import LegalPage from '@/pages/LegalPage'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import RegisterPage from '@/pages/RegisterPage'
+import AdminLayout from './pages/admin/AdminLayout'
+import Dashboard from './pages/admin/Dashboard'
+import UsersPage from '@/pages/admin/UsersPage'
+import OfficesPage from '@/pages/admin/OfficesPage'
+import CarsPage from '@/pages/admin/CarsPage'
+import BookingsPage from '@/pages/admin/BookingsPage'
+import DisputesPage from '@/pages/admin/DisputesPage'
+import InsurancePage from '@/pages/admin/InsurancePage'
+import ContractsPage from '@/pages/admin/ContractsPage'
+import SettingsPage from '@/pages/admin/SettingsPage'
 
 export default function App() {
   return (
@@ -22,6 +32,18 @@ export default function App() {
             <ScrollToTop />
             <ScrollProgress />
             <Routes>
+                 {/* Admin Routes */}
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="users" element={<UsersPage />} />
+                <Route path="offices" element={<OfficesPage />} />
+                <Route path="cars" element={<CarsPage />} />
+                <Route path="bookings" element={<BookingsPage />} />
+                <Route path="disputes" element={<DisputesPage />} />
+                <Route path="insurance" element={<InsurancePage />} />
+                <Route path="contracts" element={<ContractsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+              </Route>
               <Route element={<PublicLayout />}>
                 <Route index element={<HomePage />} />
                 <Route path="how-it-works" element={<HowItWorksPage />} />
