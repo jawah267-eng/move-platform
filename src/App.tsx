@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ScrollProgress } from '@/components/motion/ScrollProgress'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PublicLayout } from '@/components/layout/PublicLayout'
@@ -12,6 +12,18 @@ import LegalPage from '@/pages/LegalPage'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import RegisterPage from '@/pages/RegisterPage'
+import { RenterLayout } from '@/features/rental/layout/RenterLayout'
+import RenterHome from '@/features/rental/pages/RenterHome'
+import SearchPage from '@/features/rental/pages/SearchPage'
+import ResultsPage from '@/features/rental/pages/ResultsPage'
+import CarDetailsPage from '@/features/rental/pages/CarDetailsPage'
+import BookingSummaryPage from './features/rental/pages/BookingSummaryPage'
+import InsurancePage from '@/features/rental/pages/InsurancePage'
+import RenterDetailsPage from '@/features/rental/pages/RenterDetailsPage'
+import ContractReviewPage from '@/features/rental/pages/ContractReviewPage'
+import HandoverReportPage from '@/features/rental/pages/HandoverReportPage'
+import ReturnReportPage from '@/features/rental/pages/ReturnReportPage'
+import PaymentPage from '@/features/rental/pages/PaymentPage'
 
 export default function App() {
   return (
@@ -21,16 +33,39 @@ export default function App() {
           <ToastProvider>
             <ScrollToTop />
             <ScrollProgress />
+
             <Routes>
               <Route element={<PublicLayout />}>
-                <Route index element={<HomePage />} />
+                <Route
+                  index
+                  element={
+                    import.meta.env.DEV
+                      ? <Navigate to="/renter" replace />
+                      : <HomePage />
+                  }
+                />
                 <Route path="how-it-works" element={<HowItWorksPage />} />
                 <Route path="about" element={<AboutPage />} />
                 <Route path="legal" element={<LegalPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
+
               <Route path="login" element={<LoginPage />} />
               <Route path="register" element={<RegisterPage />} />
+
+              <Route path="renter" element={<RenterLayout />}>
+                <Route index element={<RenterHome />} />
+                <Route path="search" element={<SearchPage />} />
+                <Route path="results" element={<ResultsPage />} />
+                <Route path="cars/:carId" element={<CarDetailsPage />} />
+                <Route path="booking/:carId" element={<BookingSummaryPage />} />
+                <Route path="insurance/:carId" element={<InsurancePage />} />
+                <Route path="tenant/:carId" element={<RenterDetailsPage />} />
+                <Route path="contract/:carId" element={<ContractReviewPage />} />
+                <Route path="handover/:carId" element={<HandoverReportPage />} />
+                <Route path="return/:carId" element={<ReturnReportPage />}/>
+                <Route path="payment/:carId" element={<PaymentPage />}/>
+              </Route>
             </Routes>
           </ToastProvider>
         </AuthProvider>
