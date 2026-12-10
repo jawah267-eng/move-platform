@@ -70,7 +70,7 @@ export default function LoginPage() {
         title: t.auth.login.toastTitle.replace('{name}', user.firstName),
         description: t.auth.login.toastBody,
       })
-      navigate('/')
+      navigate(user.role === 'admin' ? '/admin' : '/')
     } catch (error) {
       setFormError(
         error instanceof AuthError ? t.auth.errors[error.code] : t.auth.errors.generic,

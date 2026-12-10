@@ -6,7 +6,6 @@ import { ToastProvider } from '@/components/ui/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { RoleGuard } from '@/features/auth/RoleGuard'
 import { RoleHome } from '@/features/auth/RoleHome'
-import AdminHome from '@/features/admin/AdminHome'
 import { DisputeLayout } from '@/features/disputes/DisputeLayout'
 import DisputesDashboard from '@/features/disputes/pages/DisputesDashboard'
 import DisputesList from '@/features/disputes/pages/DisputesList'
@@ -19,6 +18,17 @@ import LegalPage from '@/pages/LegalPage'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import RegisterPage from '@/pages/RegisterPage'
+import AdminLayout from './pages/admin/AdminLayout'
+import Dashboard from './pages/admin/Dashboard'
+import UsersPage from '@/pages/admin/UsersPage'
+import OfficesPage from '@/pages/admin/OfficesPage'
+import CarsPage from '@/pages/admin/CarsPage'
+import BookingsPage from '@/pages/admin/BookingsPage'
+import DisputesPage from '@/pages/admin/DisputesPage'
+import AdminInsurancePage from '@/pages/admin/InsurancePage'
+import ContractsPage from '@/pages/admin/ContractsPage'
+import SettingsPage from '@/pages/admin/SettingsPage'
+
 import { RenterLayout } from '@/features/rental/layout/RenterLayout'
 import RenterHome from '@/features/rental/pages/RenterHome'
 import SearchPage from '@/features/rental/pages/SearchPage'
@@ -41,6 +51,25 @@ export default function App() {
             <ScrollProgress />
 
             <Routes>
+                 {/* Admin Routes */}
+              <Route
+                path="/admin"
+                element={
+                  <RoleGuard role="admin">
+                    <AdminLayout />
+                  </RoleGuard>
+                }
+              >
+                <Route index element={<Dashboard />} />
+                <Route path="users" element={<UsersPage />} />
+                <Route path="offices" element={<OfficesPage />} />
+                <Route path="cars" element={<CarsPage />} />
+                <Route path="bookings" element={<BookingsPage />} />
+                <Route path="disputes" element={<DisputesPage />} />
+                <Route path="insurance" element={<AdminInsurancePage />} />
+                <Route path="contracts" element={<ContractsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+              </Route>
               <Route element={<PublicLayout />}>
                 <Route index element={<RoleHome />} />
                 <Route path="how-it-works" element={<HowItWorksPage />} />
@@ -89,14 +118,6 @@ export default function App() {
                 element={
                   <RoleGuard role="office">
                     <OfficeRoutes />
-                  </RoleGuard>
-                }
-              />
-              <Route
-                path="admin"
-                element={
-                  <RoleGuard role="admin">
-                    <AdminHome />
                   </RoleGuard>
                 }
               />
