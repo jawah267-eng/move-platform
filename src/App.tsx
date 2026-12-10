@@ -24,7 +24,7 @@ import OfficesPage from '@/pages/admin/OfficesPage'
 import CarsPage from '@/pages/admin/CarsPage'
 import BookingsPage from '@/pages/admin/BookingsPage'
 import DisputesPage from '@/pages/admin/DisputesPage'
-import InsurancePage from '@/pages/admin/InsurancePage'
+import AdminInsurancePage from '@/pages/admin/InsurancePage'
 import ContractsPage from '@/pages/admin/ContractsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
 
@@ -58,7 +58,7 @@ export default function App() {
                 <Route path="cars" element={<CarsPage />} />
                 <Route path="bookings" element={<BookingsPage />} />
                 <Route path="disputes" element={<DisputesPage />} />
-                <Route path="insurance" element={<InsurancePage />} />
+                <Route path="insurance" element={<AdminInsurancePage />} />
                 <Route path="contracts" element={<ContractsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
