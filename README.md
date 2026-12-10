@@ -40,6 +40,9 @@ adding a new page so every screen keeps the same rhythm and palette.
 | `/legal`        | Terms summary and privacy notes             |
 | `/login`        | Sign in                                     |
 | `/register`     | Create an account                           |
+| `/renter`       | Renter workspace                            |
+| `/office`       | Rental-office workspace                     |
+| `/admin`        | Internal admin preview                      |
 | `/disputes`     | Internal dispute desk (dashboard)           |
 | `/disputes/list` | Dispute register                           |
 | `/disputes/:disputeId` | Case file (evidence, statements, review) |
@@ -58,10 +61,21 @@ adding a new page so every screen keeps the same rhythm and palette.
 
 Auth is a local mock in `src/features/auth`:
 
-- Any valid email with an 8+ character password succeeds.
-- `error@aera.travel` fails sign-in.
-- `taken@aera.travel` fails registration.
-- The session is kept in `localStorage` under `aera.session.v1`.
+- Demo users are defined in `src/features/auth/mockUsers.ts`; new registrations
+  persist in the browser under `aera.mock-users.v1`.
+- The session is kept in `localStorage` under `aera.session.v1`. Workspace
+  routes require a matching signed-in role.
+- Demo credentials:
+
+  | Role | Email | Password | Destination |
+  | ---- | ----- | -------- | ----------- |
+  | Renter | `renter@aera.travel` | `Renter123` | `/renter` |
+  | Office | `office@aera.travel` | `Office123` | `/office` |
+  | Admin | `admin@aera.travel` | `Admin123` | `/admin` |
+  | Dispute | `dispute@aera.travel` | `Dispute123` | `/disputes` |
+
+- Passwords are stored in plain text for this demo only and must never be used
+  for production authentication.
 
 ## Dispute resolution preview
 

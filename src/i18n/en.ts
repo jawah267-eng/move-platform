@@ -361,7 +361,7 @@ export const en = {
       submitting: 'Signing in…',
       newHere: 'New to AERA?',
       create: 'Create an account',
-      preview: 'Preview access · any email and 8+ character password',
+      preview: 'Preview access · use one of the demo accounts',
       help: 'Need help?',
       quote: 'The best drives begin before the car arrives.',
       attribution: 'AERA — The premise',
@@ -418,7 +418,7 @@ export const en = {
       invalidCredentials:
         'We couldn’t sign you in. Please check your details and try again.',
       emailTaken:
-        'An account with this email already exists. Try signing in instead.',
+        'This email is already registered.',
     },
     validation: {
       required: 'This field is required.',
