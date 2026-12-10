@@ -1,246 +1,176 @@
-
+import { Link } from 'react-router-dom'
 import {
-  Users,
+  BookOpen,
   Building2,
-  CarFront,
   CalendarDays,
-  Scale,
-  ArrowUpLeft,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
+  CarFront,
+  FileText,
+  ShieldCheck,
+  Users,
 } from 'lucide-react'
-
+import { usePlatform } from '@/features/platform/PlatformContext'
 import {
-  adminStats,
-  recentBookings,
-  pendingOffices,
-  disputeSummary,
-} from '../../data/adminData'
-
-const iconMap = {
-  users: Users,
-  building: Building2,
-  car: CarFront,
-  calendar: CalendarDays,
-  scale: Scale,
-}
-
-const statusLabels: Record<string, string> = {
-  confirmed: 'مؤكد',
-  pending: 'قيد الانتظار',
-  completed: 'مكتمل',
-  cancelled: 'ملغي',
-}
-
-const statusStyles: Record<string, string> = {
-  confirmed: 'bg-green-100 text-green-700',
-  pending: 'bg-amber-100 text-amber-700',
-  completed: 'bg-blue-100 text-blue-700',
-  cancelled: 'bg-red-100 text-red-700',
-}
+  BookingStatusPill,
+  IdentityStatusPill,
+  money,
+  usePlatformFormatters,
+} from '@/features/platform/components/pills'
+import { useCopy } from '@/i18n/context'
+import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export default function Dashboard() {
+  const t = useCopy()
+  const { data } = usePlatform()
+  const { date } = usePlatformFormatters()
+  useDocumentTitle(t.platform.admin.dashboardTitle)
+
+  const pendingVerifications = data.users.filter(
+    (item) => item.role === 'renter' && item.identity.status === 'PENDING',
+  )
+  const recentBookings = [...data.bookings]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5)
+
+  const stats = [
+    { label: t.platform.admin.totalUsers, value: data.users.length, icon: Users, to: '/admin/users' },
+    { label: t.platform.admin.totalOffices, value: data.offices.length, icon: Building2, to: '/admin/offices' },
+    { label: t.platform.admin.totalCars, value: data.cars.length, icon: CarFront, to: '/admin/cars' },
+    { label: t.platform.admin.totalBookings, value: data.bookings.length, icon: CalendarDays, to: '/admin/bookings' },
+    { label: t.platform.admin.totalContracts, value: data.contracts.length, icon: FileText, to: '/admin/contracts' },
+    {
+      label: t.platform.admin.pendingVerifications,
+      value: pendingVerifications.length,
+      icon: ShieldCheck,
+      to: '/admin/verifications',
+    },
+  ]
+
   return (
     <div className="space-y-8">
-
-      {/* Welcome */}
       <div>
-        <h2 className="text-2xl font-bold text-forest">
-          أهلاً بك في لوحة الإدارة
-        </h2>
-        <p className="mt-2 text-sm text-sage">
-          نظرة عامة على نشاط منصة MOVE وإحصائياتها.
-        </p>
+        <h2 className="font-display text-3xl text-forest">{t.platform.admin.dashboardTitle}</h2>
+        <p className="mt-2 text-sm text-sage">{t.platform.admin.dashboardSubtitle}</p>
       </div>
 
-      {/* Statistics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {adminStats.map((stat) => {
-          const Icon = iconMap[stat.icon as keyof typeof iconMap]
-
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {stats.map((stat) => {
+          const Icon = stat.icon
           return (
-            <div
-              key={stat.id}
-              className="rounded-2xl border border-stone bg-linen p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+            <Link
+              key={stat.label}
+              to={stat.to}
+              className="group rounded-2xl border border-stone bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_-40px_rgba(29,38,34,0.7)]"
             >
               <div className="flex items-center justify-between">
-                <div className="rounded-xl bg-sand p-3 text-forest">
-                  <Icon size={22} />
-                </div>
-
-                <span className={`text-xs font-semibold ${
-                  stat.change.startsWith('-')
-                    ? 'text-clay'
-                    : 'text-green-700'
-                }`}>
-                  {stat.change}
+                <p className="text-[12px] text-sage">{stat.label}</p>
+                <span className="inline-flex size-9 items-center justify-center rounded-xl bg-linen text-forest transition group-hover:bg-sand">
+                  <Icon className="size-4" aria-hidden="true" />
                 </span>
               </div>
-
-              <p className="mt-5 text-sm text-sage">
-                {stat.title}
-              </p>
-
-              <h3 className="mt-1 text-2xl font-bold text-ink">
-                {stat.value.toLocaleString('en-US')}
-              </h3>
-
-              <p className="mt-2 text-xs text-sage/70">
-                {stat.description}
-              </p>
-            </div>
+              <p className="mt-3 font-display text-4xl text-forest">{stat.value}</p>
+            </Link>
           )
         })}
       </div>
 
-      {/* Bookings and Offices */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-
-        {/* Recent Bookings */}
-        <div className="overflow-hidden rounded-2xl border border-stone bg-linen xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-stone p-5">
-            <div>
-              <h3 className="font-bold text-forest">أحدث الحجوزات</h3>
-              <p className="mt-1 text-xs text-sage">
-                آخر الحجوزات المسجلة على المنصة
-              </p>
-            </div>
-
-            <CalendarDays className="text-copper" size={22} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.6fr)]">
+        <section className="overflow-hidden rounded-2xl border border-stone bg-white">
+          <div className="flex items-center justify-between border-b border-stone px-5 py-4">
+            <h3 className="font-display text-xl text-forest">{t.platform.admin.recentBookings}</h3>
+            <Link
+              to="/admin/bookings"
+              className="text-[12px] font-medium text-copper transition hover:text-forest"
+            >
+              {t.platform.admin.viewAll}
+            </Link>
           </div>
-
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-right text-sm">
-              <thead className="bg-sand/50 text-sage">
+            <table className="w-full min-w-[560px] text-start text-sm">
+              <thead className="bg-linen text-[11px] uppercase tracking-[0.1em] text-sage">
                 <tr>
-                  <th className="px-5 py-4 font-medium">رقم الحجز</th>
-                  <th className="px-5 py-4 font-medium">المستأجر</th>
-                  <th className="px-5 py-4 font-medium">المكتب</th>
-                  <th className="px-5 py-4 font-medium">السيارة</th>
-                  <th className="px-5 py-4 font-medium">الحالة</th>
+                  <th className="p-4 text-start">{t.platform.admin.bookingRef}</th>
+                  <th className="p-4 text-start">{t.platform.admin.renter}</th>
+                  <th className="p-4 text-start">{t.platform.admin.car}</th>
+                  <th className="p-4 text-start">{t.platform.common.total}</th>
+                  <th className="p-4 text-start">{t.platform.admin.status}</th>
                 </tr>
               </thead>
-
-              <tbody className="divide-y divide-stone">
-                {recentBookings.map((booking) => (
-                  <tr key={booking.id} className="transition hover:bg-sand/30">
-                    <td className="px-5 py-4 font-semibold text-forest">
-                      {booking.id}
-                    </td>
-                    <td className="px-5 py-4 text-ink">
-                      {booking.customer}
-                    </td>
-                    <td className="px-5 py-4 text-sage">
-                      {booking.office}
-                    </td>
-                    <td className="px-5 py-4 text-sage">
-                      {booking.car}
-                    </td>
-                    <td className="px-5 py-4">
-                      <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${
-                        statusStyles[booking.status] ?? 'bg-gray-100 text-gray-600'
-                      }`}>
-                        {statusLabels[booking.status] ?? booking.status}
-                      </span>
+              <tbody>
+                {recentBookings.map((booking) => {
+                  const renter = data.users.find((item) => item.id === booking.userId)
+                  const car = data.cars.find((item) => item.id === booking.carId)
+                  return (
+                    <tr key={booking.id} className="border-t border-stone">
+                      <td className="p-4">
+                        <span className="block text-[11px] text-sage/70">
+                          {date(booking.createdAt)}
+                        </span>
+                        <span className="block text-[11px] font-medium text-forest">
+                          {booking.id}
+                        </span>
+                      </td>
+                      <td className="p-4">{renter?.name ?? '—'}</td>
+                      <td className="p-4">
+                        {car ? `${car.make} ${car.model}` : '—'}
+                      </td>
+                      <td className="p-4 font-medium text-forest">{money(booking.price.total)}</td>
+                      <td className="p-4">
+                        <BookingStatusPill status={booking.status} />
+                      </td>
+                    </tr>
+                  )
+                })}
+                {recentBookings.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-8 text-center text-sm text-sage">
+                      {t.platform.admin.noBookings}
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        {/* Pending Offices */}
-        <div className="rounded-2xl border border-stone bg-linen">
-          <div className="flex items-center justify-between border-b border-stone p-5">
-            <div>
-              <h3 className="font-bold text-forest">طلبات اعتماد المكاتب</h3>
-              <p className="mt-1 text-xs text-sage">
-                المكاتب التي تنتظر المراجعة
-              </p>
-            </div>
-
-            <Building2 className="text-copper" size={22} />
+        <section className="rounded-2xl border border-stone bg-white">
+          <div className="flex items-center justify-between border-b border-stone px-5 py-4">
+            <h3 className="font-display text-xl text-forest">
+              {t.platform.admin.pendingVerifications}
+            </h3>
+            <Link
+              to="/admin/verifications"
+              className="text-[12px] font-medium text-copper transition hover:text-forest"
+            >
+              {t.platform.admin.viewAll}
+            </Link>
           </div>
-
-          <div className="divide-y divide-stone">
-            {pendingOffices.map((office) => (
-              <div key={office.id} className="flex items-start gap-3 p-5">
-                <div className="rounded-xl bg-sand p-2 text-forest">
-                  <Building2 size={19} />
+          <ul className="divide-y divide-stone">
+            {pendingVerifications.map((applicant) => (
+              <li key={applicant.id} className="flex items-center justify-between gap-3 px-5 py-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-forest">{applicant.name}</p>
+                  <p className="truncate text-[11px] text-sage">{applicant.email}</p>
                 </div>
-
-                <div className="min-w-0 flex-1">
-                  <h4 className="truncate text-sm font-semibold text-ink">
-                    {office.name}
-                  </h4>
-                  <p className="mt-1 text-xs text-sage">
-                    {office.city}
-                  </p>
-                  <p className="mt-2 flex items-center gap-1 text-xs text-amber-700">
-                    <Clock size={13} />
-                    بانتظار المراجعة
-                  </p>
-                </div>
-
-                <ArrowUpLeft size={17} className="shrink-0 text-sage" />
-              </div>
+                <IdentityStatusPill status={applicant.identity.status} />
+              </li>
             ))}
+            {pendingVerifications.length === 0 && (
+              <li className="px-5 py-8 text-center text-sm text-sage">
+                {t.platform.admin.emptyQueueTitle}
+              </li>
+            )}
+          </ul>
+          <div className="border-t border-stone px-5 py-4">
+            <Link
+              to="/admin/contracts"
+              className="inline-flex items-center gap-2 text-[12px] font-medium text-forest transition hover:text-copper"
+            >
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              {t.platform.admin.contractsTitle}
+            </Link>
           </div>
-        </div>
+        </section>
       </div>
-
-      {/* Disputes */}
-      <div className="rounded-2xl border border-stone bg-linen p-5">
-        <div className="mb-5">
-          <h3 className="font-bold text-forest">ملخص النزاعات</h3>
-          <p className="mt-1 text-xs text-sage">
-            متابعة حالات النزاعات على المنصة
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {disputeSummary.map((item) => {
-            const isResolved = item.status === 'resolved'
-            const isProcessing = item.status === 'processing'
-
-            const Icon = isResolved
-              ? CheckCircle2
-              : isProcessing
-                ? Clock
-                : AlertCircle
-
-            const colorClass = isResolved
-              ? 'bg-green-50 text-green-700'
-              : isProcessing
-                ? 'bg-blue-50 text-blue-700'
-                : 'bg-amber-50 text-amber-700'
-
-            return (
-              <div
-                key={item.id}
-                className="flex items-center justify-between rounded-xl border border-stone bg-ivory p-4"
-              >
-                <div>
-                  <p className="text-sm text-sage">{item.label}</p>
-                  <p className="mt-2 text-2xl font-bold text-forest">
-                    {item.value}
-                  </p>
-                </div>
-
-                <div className={`rounded-xl p-3 ${colorClass}`}>
-                  <Icon size={22} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      <p className="text-center text-xs text-sage/70">
-        جميع الأرقام والبيانات المعروضة تجريبية لأغراض العرض.
-      </p>
     </div>
   )
 }

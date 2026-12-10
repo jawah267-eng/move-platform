@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ArrowUpRight, Lock } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useAuth } from '@/features/auth/AuthContext'
 import { DisputeProvider } from '@/features/disputes/context/DisputeContext'
 import { useCopy } from '@/i18n/context'
 import { cn } from '@/lib/cn'
@@ -15,6 +16,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
 
 export function DisputeLayout() {
   const t = useCopy()
+  const { signOut } = useAuth()
 
   return (
     <DisputeProvider>
@@ -92,6 +94,13 @@ export function DisputeLayout() {
                 <span className="hidden sm:inline">{t.disputes.layout.backToSite}</span>
                 <ArrowUpRight className="size-3.5 transition-transform duration-500 ease-out-expo group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100" />
               </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-[12px] font-medium text-clay underline-offset-4 transition-colors hover:text-ink hover:underline"
+              >
+                {t.disputes.layout.signOut}
+              </button>
             </div>
           </div>
 

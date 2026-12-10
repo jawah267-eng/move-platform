@@ -5,6 +5,7 @@ import { assets, type ImageAsset } from '@/lib/images'
  * `src/i18n`; only routes and image bindings stay here.
  */
 export const navItems = [
+  { key: 'browse', to: '/cars' },
   { key: 'howItWorks', to: '/how-it-works' },
   { key: 'about', to: '/about' },
 ] as const

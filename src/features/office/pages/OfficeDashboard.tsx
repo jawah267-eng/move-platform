@@ -24,7 +24,7 @@ import {
   recentBookings,
 } from '@/features/office/lib/selectors'
 import { vehicleImageAsset } from '@/features/office/lib/vehicleImage'
-import { useI18n } from '@/i18n/context'
+import { useCopy, useI18n } from '@/i18n/context'
 import { cn } from '@/lib/cn'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
@@ -89,6 +89,7 @@ function EmptyLine({ children }: { children: ReactNode }) {
 
 export default function OfficeDashboard() {
   const t = useOfficeCopy()
+  const g = useCopy()
   const { lang } = useI18n()
   const { vehicles, bookings, stats, loading, error, reload } = useOffice()
   const copy = t.dashboard
@@ -119,6 +120,33 @@ export default function OfficeDashboard() {
           )}
         </div>
       </div>
+
+      <Link
+        to="/office/scenario"
+        className="group mt-8 flex flex-col gap-4 rounded-[1.5rem] border border-copper/30 bg-copper/[0.05] p-5 transition hover:border-copper/60 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-start gap-4">
+          <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-copper/15 text-copper">
+            <Clock className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-copper rtl:tracking-[0.02em]">
+              {g.scenario.common.demoTag}
+            </p>
+            <p className="mt-1 text-[13px] font-medium text-ink">{g.scenario.office.cardTitle}</p>
+            <p className="mt-1 max-w-xl text-[11.5px] leading-6 text-ink/55">
+              {g.scenario.office.cardBody}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-2 text-[12px] font-medium text-forest">
+          {g.scenario.office.cardCta}
+          <ArrowUpRight
+            className="size-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100"
+            aria-hidden="true"
+          />
+        </span>
+      </Link>
 
       {loading && (
         <div className="mt-10">

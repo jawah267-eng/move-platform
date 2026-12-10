@@ -1,9 +1,10 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ScrollProgress } from '@/components/motion/ScrollProgress'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ToastProvider } from '@/components/ui/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
+import { RequireAuth } from '@/features/auth/RequireAuth'
 import { RoleGuard } from '@/features/auth/RoleGuard'
 import { RoleHome } from '@/features/auth/RoleHome'
 import { DisputeLayout } from '@/features/disputes/DisputeLayout'
@@ -11,6 +12,18 @@ import DisputesDashboard from '@/features/disputes/pages/DisputesDashboard'
 import DisputesList from '@/features/disputes/pages/DisputesList'
 import DisputeDetails from '@/features/disputes/pages/DisputeDetails'
 import { OfficeRoutes } from '@/features/office/OfficeRoutes'
+import { PlatformProvider } from '@/features/platform/PlatformContext'
+import { ScenarioProvider } from '@/features/scenario/ScenarioContext'
+import CustomerScenarioPage from '@/features/scenario/pages/CustomerScenarioPage'
+import DisputeScenarioPage from '@/features/scenario/pages/DisputeScenarioPage'
+import PublicCarsPage from '@/features/platform/pages/CarsPage'
+import PublicCarDetailsPage from '@/features/platform/pages/PublicCarDetailsPage'
+import RentalStartPage from '@/features/platform/pages/RentalStartPage'
+import MyContractsPage from '@/features/platform/pages/MyContractsPage'
+import ContractPage from '@/features/platform/pages/ContractPage'
+import VerificationPage from '@/features/platform/pages/VerificationPage'
+import AdminContractsPage from '@/features/platform/pages/AdminContractsPage'
+import AdminVerificationsPage from '@/features/platform/pages/AdminVerificationsPage'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
 import AboutPage from '@/pages/AboutPage'
 import HowItWorksPage from '@/pages/HowItWorksPage'
@@ -26,7 +39,6 @@ import CarsPage from '@/pages/admin/CarsPage'
 import BookingsPage from '@/pages/admin/BookingsPage'
 import DisputesPage from '@/pages/admin/DisputesPage'
 import AdminInsurancePage from '@/pages/admin/InsurancePage'
-import ContractsPage from '@/pages/admin/ContractsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
 
 import { RenterLayout } from '@/features/rental/layout/RenterLayout'
@@ -46,7 +58,9 @@ export default function App() {
     <LanguageProvider>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
+          <PlatformProvider>
+            <ScenarioProvider>
+            <ToastProvider>
             <ScrollToTop />
             <ScrollProgress />
 
@@ -67,12 +81,58 @@ export default function App() {
                 <Route path="bookings" element={<BookingsPage />} />
                 <Route path="disputes" element={<DisputesPage />} />
                 <Route path="insurance" element={<AdminInsurancePage />} />
-                <Route path="contracts" element={<ContractsPage />} />
+                <Route path="contracts" element={<AdminContractsPage />} />
+                <Route path="verifications" element={<AdminVerificationsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
               <Route element={<PublicLayout />}>
                 <Route index element={<RoleHome />} />
+                <Route path="cars" element={<PublicCarsPage />} />
+                <Route path="cars/:carId" element={<PublicCarDetailsPage />} />
+                <Route
+                  path="rent/:carId"
+                  element={
+                    <RequireAuth>
+                      <RentalStartPage />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="account">
+                  <Route index element={<Navigate to="/account/contracts" replace />} />
+                  <Route
+                    path="contracts"
+                    element={
+                      <RequireAuth>
+                        <MyContractsPage />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="contracts/:contractId"
+                    element={
+                      <RequireAuth>
+                        <ContractPage />
+                      </RequireAuth>
+                    }
+                  />
+                  <Route
+                    path="verification"
+                    element={
+                      <RequireAuth>
+                        <VerificationPage />
+                      </RequireAuth>
+                    }
+                  />
+                </Route>
                 <Route path="how-it-works" element={<HowItWorksPage />} />
+                <Route
+                  path="scenario/customer"
+                  element={
+                    <RequireAuth>
+                      <CustomerScenarioPage />
+                    </RequireAuth>
+                  }
+                />
                 <Route path="about" element={<AboutPage />} />
                 <Route path="legal" element={<LegalPage />} />
                 <Route path="*" element={<NotFoundPage />} />
@@ -110,6 +170,7 @@ export default function App() {
                 }
               >
                 <Route index element={<DisputesDashboard />} />
+                <Route path="scenario" element={<DisputeScenarioPage />} />
                 <Route path="list" element={<DisputesList />} />
                 <Route path=":disputeId" element={<DisputeDetails />} />
               </Route>
@@ -123,6 +184,8 @@ export default function App() {
               />
             </Routes>
           </ToastProvider>
+            </ScenarioProvider>
+          </PlatformProvider>
         </AuthProvider>
       </BrowserRouter>
     </LanguageProvider>

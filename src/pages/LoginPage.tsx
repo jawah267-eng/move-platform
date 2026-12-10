@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FocusEvent, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { Button } from '@/components/ui/Button'
@@ -7,6 +7,7 @@ import { Field } from '@/components/ui/Field'
 import { PasswordField } from '@/components/ui/PasswordField'
 import { useToast } from '@/components/ui/Toast'
 import { AuthError } from '@/features/auth/authService'
+import { safeRedirect } from '@/features/auth/redirect'
 import { useAuth } from '@/features/auth/AuthContext'
 import type { LoginValues } from '@/features/auth/types'
 import { validateLogin, type LoginErrors } from '@/features/auth/validation'
@@ -19,6 +20,7 @@ export default function LoginPage() {
   useDocumentTitle(t.auth.login.title)
 
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { signIn } = useAuth()
   const { toast } = useToast()
 
@@ -70,7 +72,16 @@ export default function LoginPage() {
         title: t.auth.login.toastTitle.replace('{name}', user.firstName),
         description: t.auth.login.toastBody,
       })
-      navigate(user.role === 'admin' ? '/admin' : '/')
+      const roleHome =
+        user.role === 'admin'
+          ? '/admin'
+          : user.role === 'office'
+            ? '/office'
+            : user.role === 'dispute'
+              ? '/disputes'
+              : '/'
+      const redirect = safeRedirect(searchParams.get('redirect'))
+      navigate(redirect && user.role === 'renter' ? redirect : roleHome)
     } catch (error) {
       setFormError(
         error instanceof AuthError ? t.auth.errors[error.code] : t.auth.errors.generic,
