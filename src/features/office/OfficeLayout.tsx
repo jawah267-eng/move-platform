@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useAuth } from '@/features/auth/AuthContext'
 import { OfficeProvider } from '@/features/office/context/OfficeContext'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import { cn } from '@/lib/cn'
@@ -15,11 +16,13 @@ function navClass({ isActive }: { isActive: boolean }): string {
 
 export function OfficeLayout() {
   const t = useOfficeCopy()
+  const { user, signOut } = useAuth()
   const links = [
     { to: '/office', label: t.layout.overview, end: true },
     { to: '/office/cars', label: t.layout.cars, end: false },
     { to: '/office/branches', label: t.layout.branches, end: false },
     { to: '/office/requests', label: t.layout.requests, end: false },
+    { to: '/office/contracts', label: t.layout.contracts, end: false },
   ]
 
   return (
@@ -68,7 +71,11 @@ export function OfficeLayout() {
             </nav>
 
             <div className="flex shrink-0 items-center gap-3">
-              {/* TODO(auth): session controls (sign out + user name) */}
+              {user && (
+                <span className="hidden text-[12px] text-ink/45 sm:inline">
+                  {user.firstName}
+                </span>
+              )}
               <LanguageToggle compact />
               <span aria-hidden="true" className="hidden h-3.5 w-px bg-ink/15 sm:block" />
               <Link
@@ -82,6 +89,13 @@ export function OfficeLayout() {
                   className="size-3.5 transition-transform duration-500 ease-out-expo group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100"
                 />
               </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-[12px] font-medium text-copper underline-offset-4 transition-colors hover:text-ink hover:underline"
+              >
+                {t.layout.signOut}
+              </button>
             </div>
           </div>
 

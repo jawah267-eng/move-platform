@@ -87,6 +87,33 @@ export default function DisputesDashboard() {
         </div>
       </div>
 
+      <Link
+        to="/disputes/scenario"
+        className="group mt-8 flex flex-col gap-4 rounded-[1.5rem] border border-copper/30 bg-copper/[0.05] p-5 transition hover:border-copper/60 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-start gap-4">
+          <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-copper/15 text-copper">
+            <ArrowUpRight className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.16em] text-copper rtl:tracking-[0.02em]">
+              {t.scenario.common.demoTag}
+            </p>
+            <p className="mt-1 text-[13px] font-medium text-ink">{t.scenario.desk.cardTitle}</p>
+            <p className="mt-1 max-w-xl text-[11.5px] leading-6 text-ink/55">
+              {t.scenario.desk.cardBody}
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-2 text-[12px] font-medium text-forest">
+          {t.scenario.desk.cardCta}
+          <ArrowRight
+            className="size-3.5 transition-transform duration-300 group-hover:translate-x-1 rtl:rotate-180"
+            aria-hidden="true"
+          />
+        </span>
+      </Link>
+
       {loading && <div className="mt-10"><DisputePageSkeleton /></div>}
 
       {!loading && error && (

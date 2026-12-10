@@ -136,6 +136,17 @@ export function SiteHeader() {
             />
             {user ? (
               <>
+                {user.role === 'renter' && (
+                  <Link
+                    to="/account/contracts"
+                    className={cn(
+                      'text-[13px] font-medium transition-colors duration-300',
+                      dark ? 'text-ivory/70 hover:text-ivory' : 'text-ink/60 hover:text-ink',
+                    )}
+                  >
+                    {t.nav.myRentals}
+                  </Link>
+                )}
                 <span
                   className={cn('text-[12px]', dark ? 'text-ivory/55' : 'text-ink/50')}
                 >
@@ -265,17 +276,28 @@ export function SiteHeader() {
                 className="mt-auto flex flex-col gap-4 pb-9 pt-12"
               >
                 {user ? (
-                  <div className="flex items-center justify-between border-t border-ivory/10 pt-6">
-                    <span className="text-sm text-ivory/55">
-                      {t.nav.signedInAs.replace('{name}', user.firstName)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="text-sm font-medium underline underline-offset-4"
-                    >
-                      {t.nav.signOut}
-                    </button>
+                  <div className="flex flex-col gap-4 border-t border-ivory/10 pt-6">
+                    {user.role === 'renter' && (
+                      <Link
+                        to="/account/contracts"
+                        onClick={() => setMenuOpen(false)}
+                        className="text-sm font-medium text-ivory/80 underline underline-offset-4"
+                      >
+                        {t.nav.myRentals}
+                      </Link>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-ivory/55">
+                        {t.nav.signedInAs.replace('{name}', user.firstName)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="text-sm font-medium underline underline-offset-4"
+                      >
+                        {t.nav.signOut}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>

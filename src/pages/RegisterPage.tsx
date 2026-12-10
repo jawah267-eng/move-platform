@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowRight,
@@ -22,6 +22,7 @@ import { PasswordField } from '@/components/ui/PasswordField'
 import { TermsDialog } from '@/components/ui/TermsDialog'
 import { useToast } from '@/components/ui/Toast'
 import { AuthError } from '@/features/auth/authService'
+import { safeRedirect } from '@/features/auth/redirect'
 import { useAuth } from '@/features/auth/AuthContext'
 import type { AccountType, RegisterValues } from '@/features/auth/types'
 import {
@@ -54,6 +55,7 @@ export default function RegisterPage() {
   useDocumentTitle(t.auth.register.title)
 
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { signUp } = useAuth()
   const { toast } = useToast()
 
@@ -179,7 +181,12 @@ export default function RegisterPage() {
         title: t.auth.register.toastTitle.replace('{name}', user.firstName),
         description: t.auth.register.toastBody,
       })
-      navigate('/')
+      const redirect = safeRedirect(searchParams.get('redirect'))
+      if (user.role === 'renter') {
+        navigate(redirect ?? '/account/verification')
+      } else {
+        navigate(user.role === 'office' ? '/office' : '/')
+      }
     } catch (error) {
       setFormError(
         error instanceof AuthError ? t.auth.errors[error.code] : t.auth.errors.generic,

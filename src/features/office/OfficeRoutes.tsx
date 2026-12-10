@@ -9,6 +9,8 @@ import OfficeBookingDetails from '@/features/office/pages/OfficeBookingDetails'
 import OfficeHandover from '@/features/office/pages/OfficeHandover'
 import OfficeReturn from '@/features/office/pages/OfficeReturn'
 import OfficeContract from '@/features/office/pages/OfficeContract'
+import OfficeContractsPage from '@/features/platform/pages/OfficeContractsPage'
+import OfficeScenarioPage from '@/features/scenario/pages/OfficeScenarioPage'
 
 export function OfficeRoutes() {
   return (
@@ -19,6 +21,8 @@ export function OfficeRoutes() {
         <Route path="cars/:carId" element={<OfficeCarDetails />} />
         <Route path="branches" element={<OfficeBranches />} />
         <Route path="requests" element={<OfficeRequests />} />
+        <Route path="contracts" element={<OfficeContractsPage />} />
+        <Route path="scenario" element={<OfficeScenarioPage />} />
         <Route path="bookings/:bookingId" element={<OfficeBookingDetails />} />
         <Route path="bookings/:bookingId/handover" element={<OfficeHandover />} />
         <Route path="bookings/:bookingId/return" element={<OfficeReturn />} />
