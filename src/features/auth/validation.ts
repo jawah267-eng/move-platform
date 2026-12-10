@@ -5,7 +5,17 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 export type LoginErrors = Partial<Record<'email' | 'password' | 'form', string>>
 export type RegisterErrors = Partial<
   Record<
-    'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword' | 'terms' | 'form',
+    | 'firstName'
+    | 'lastName'
+    | 'officeName'
+    | 'licenseNumber'
+    | 'phone'
+    | 'city'
+    | 'email'
+    | 'password'
+    | 'confirmPassword'
+    | 'terms'
+    | 'form',
     string
   >
 >
@@ -15,12 +25,17 @@ export type RegisterErrors = Partial<
  * the active language's messages so the same rules serve every locale.
  */
 export type ValidationMessages = {
+  required: string
   emailRequired: string
   emailInvalid: string
   passwordRequired: string
   choosePassword: string
   firstName: string
   lastName: string
+  officeName: string
+  licenseNumber: string
+  phone: string
+  city: string
   passwordLength: string
   passwordNumber: string
   confirmRequired: string
@@ -63,22 +78,29 @@ export function validateRegister(
   const email = values.email.trim()
   const checks = getPasswordChecks(values.password)
 
-  if (values.firstName.trim().length < 2) {
-    errors.firstName = messages.firstName
+  if (values.accountType === 'office') {
+    if (!values.officeName.trim()) errors.officeName = messages.required
+    if (!values.licenseNumber.trim()) errors.licenseNumber = messages.required
+    if (!values.phone.trim()) errors.phone = messages.required
+    if (!values.city.trim()) errors.city = messages.required
   }
 
-  if (values.lastName.trim().length < 2) {
-    errors.lastName = messages.lastName
+  if (!values.firstName.trim()) {
+    errors.firstName = messages.required
+  }
+
+  if (!values.lastName.trim()) {
+    errors.lastName = messages.required
   }
 
   if (!email) {
-    errors.email = messages.emailRequired
+    errors.email = messages.required
   } else if (!EMAIL_PATTERN.test(email)) {
     errors.email = messages.emailInvalid
   }
 
   if (!values.password) {
-    errors.password = messages.choosePassword
+    errors.password = messages.required
   } else if (!checks.length) {
     errors.password = messages.passwordLength
   } else if (!checks.number) {
@@ -86,7 +108,7 @@ export function validateRegister(
   }
 
   if (!values.confirmPassword) {
-    errors.confirmPassword = messages.confirmRequired
+    errors.confirmPassword = messages.required
   } else if (values.confirmPassword !== values.password) {
     errors.confirmPassword = messages.confirmMismatch
   }
