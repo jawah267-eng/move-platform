@@ -15,7 +15,6 @@ import {
 import {
   Link,
   useLocation,
-  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom'
@@ -131,7 +130,6 @@ export default function HandoverReportPage() {
     locationState.state as HandoverNavigationState | null
 
   const car = getCar(carId ?? '')
-  const navigate = useNavigate()
 
   const [report, setReport] = useState<HandoverData | null>(null)
 

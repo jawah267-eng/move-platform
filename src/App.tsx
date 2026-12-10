@@ -1,9 +1,14 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ScrollProgress } from '@/components/motion/ScrollProgress'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ToastProvider } from '@/components/ui/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
+import { DisputeLayout } from '@/features/disputes/DisputeLayout'
+import DisputesDashboard from '@/features/disputes/pages/DisputesDashboard'
+import DisputesList from '@/features/disputes/pages/DisputesList'
+import DisputeDetails from '@/features/disputes/pages/DisputeDetails'
+import { OfficeRoutes } from '@/features/office/OfficeRoutes'
 import { LanguageProvider } from '@/i18n/LanguageProvider'
 import AboutPage from '@/pages/AboutPage'
 import HomePage from '@/pages/HomePage'
@@ -24,26 +29,6 @@ import ContractReviewPage from '@/features/rental/pages/ContractReviewPage'
 import HandoverReportPage from '@/features/rental/pages/HandoverReportPage'
 import ReturnReportPage from '@/features/rental/pages/ReturnReportPage'
 import PaymentPage from '@/features/rental/pages/PaymentPage'
-
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { ScrollProgress } from "@/components/motion/ScrollProgress";
-import { ScrollToTop } from "@/components/layout/ScrollToTop";
-import { PublicLayout } from "@/components/layout/PublicLayout";
-import { ToastProvider } from "@/components/ui/Toast";
-import { AuthProvider } from "@/features/auth/AuthContext";
-import { DisputeLayout } from "@/features/disputes/DisputeLayout";
-import DisputesDashboard from "@/features/disputes/pages/DisputesDashboard";
-import DisputesList from "@/features/disputes/pages/DisputesList";
-import DisputeDetails from "@/features/disputes/pages/DisputeDetails";
-import { LanguageProvider } from "@/i18n/LanguageProvider";
-import AboutPage from "@/pages/AboutPage";
-import HomePage from "@/pages/HomePage";
-import HowItWorksPage from "@/pages/HowItWorksPage";
-import LegalPage from "@/pages/LegalPage";
-import LoginPage from "@/pages/LoginPage";
-import NotFoundPage from "@/pages/NotFoundPage";
-import RegisterPage from "@/pages/RegisterPage";
-import { OfficeRoutes } from "@/features/office/OfficeRoutes";
 export default function App() {
   return (
     <LanguageProvider>
@@ -55,14 +40,7 @@ export default function App() {
 
             <Routes>
               <Route element={<PublicLayout />}>
-                <Route
-                  index
-                  element={
-                    import.meta.env.DEV
-                      ? <Navigate to="/renter" replace />
-                      : <HomePage />
-                  }
-                />
+                <Route index element={<HomePage />} />
                 <Route path="how-it-works" element={<HowItWorksPage />} />
                 <Route path="about" element={<AboutPage />} />
                 <Route path="legal" element={<LegalPage />} />
