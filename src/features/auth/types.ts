@@ -1,8 +1,21 @@
+export type UserRole = 'renter' | 'office' | 'admin' | 'dispute'
+
 export type AuthUser = {
   id: string
+  name: string
+  role: UserRole
   firstName: string
   lastName: string
   email: string
+}
+
+export type MockUser = {
+  id: string
+  name: string
+  email: string
+  phone: string
+  password: string
+  role: UserRole
 }
 
 export type LoginValues = {
