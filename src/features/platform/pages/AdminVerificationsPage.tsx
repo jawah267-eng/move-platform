@@ -99,7 +99,7 @@ function detailRows(
 }
 
 export default function AdminVerificationsPage() {
-  const { data } = usePlatform()
+  const { data, refresh } = usePlatform()
   const { user } = useAuth()
   const { copy: t, lang } = useI18n()
   const { date } = usePlatformFormatters()
@@ -152,6 +152,9 @@ export default function AdminVerificationsPage() {
       return
     }
     toast({ title: copy.success, description: copy.successBody })
+    window.setTimeout(() => {
+      void refresh()
+    }, 10_500)
   }
 
   const decide = async (
