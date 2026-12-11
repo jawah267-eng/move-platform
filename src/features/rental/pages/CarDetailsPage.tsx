@@ -1,8 +1,9 @@
 import { ArrowLeft, CalendarDays, CarFront, Fuel, MapPin, Settings2, ShieldCheck, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '@/features/rental/mockData'
-import { assets, type ImageAsset } from '@/lib/images'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading } from '../components/RentalState'
+import { assets } from '@/lib/images'
 import { money } from '../format'
 import { rt as copy } from '../strings'
 import { rentalDays } from '../format'
@@ -24,6 +25,7 @@ const specItems = [
 export default function CarDetailsPage() {
   const { carId } = useParams<{ carId: string }>()
   const [searchParams] = useSearchParams()
+  const { getCar, carsLoading, carsError } = useRental()
   const car = getCar(carId || '')
   const city = searchParams.get('city') || 'اللاذقية'
   const from = searchParams.get('from') || ''
@@ -33,6 +35,8 @@ export default function CarDetailsPage() {
   const resultsUrl = `/renter/results${query ? `?${query}` : ''}`
   const navigate = useNavigate()
 
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-12">
@@ -45,7 +49,7 @@ export default function CarDetailsPage() {
     )
   }
 
-  const image: ImageAsset = assets[car.image]
+  const fallbackImage = assets.hero
   const rent = car.pricePerDay * days
   const totalDue = rent + car.deposit
 
@@ -75,14 +79,14 @@ export default function CarDetailsPage() {
             <section className="overflow-hidden rounded-[1.6rem] border border-stone/80 bg-linen paper-shadow">
               <div className="relative bg-sand">
                 <img
-                  src={image.src}
-                  srcSet={image.srcSet}
+                  src={car.imageUrl ?? fallbackImage.src}
+                  srcSet={car.imageUrl ? undefined : fallbackImage.srcSet}
                   sizes="(min-width: 1280px) 65vw, 100vw"
-                  alt={image.alt || car.name}
-                  width={image.width}
-                  height={image.height}
+                  alt={car.name}
+                  width={fallbackImage.width}
+                  height={fallbackImage.height}
                   className="aspect-[16/9] w-full object-cover"
-                  style={{ objectPosition: image.focalPoint }}
+                  style={{ objectPosition: fallbackImage.focalPoint }}
                 />
                 <span className="absolute bottom-4 end-4 rounded-full border border-ivory/70 bg-forest/85 px-4 py-2 text-xs font-medium text-ivory backdrop-blur-sm">{car.year} · {car.category}</span>
               </div>

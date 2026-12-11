@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -20,6 +20,15 @@ import {
 } from 'react-router-dom'
 
 import { rt } from '../strings'
+import { StoredImage } from '@/components/ui/StoredImage'
+import { STORAGE_BUCKETS, validateUploadFile } from '@/lib/storage'
+import { useRental } from '../RentalContext'
+import { RentalLoading, useGuestRedirect } from '../components/RentalState'
+import {
+  createInspectionReport,
+  fetchInspectionReport,
+} from '../rentalService'
+import type { InspectionReport } from '../types'
 
 type HandoverReport = {
   odometer?: unknown
@@ -33,6 +42,7 @@ type HandoverReport = {
 }
 
 type RentalFlowState = {
+  bookingId?: string
   contractNumber?: string
   renter?: Record<string, string>
   renterType?: string
@@ -216,13 +226,56 @@ export default function ReturnReportPage() {
   const navigate = useNavigate()
 
   const flowState = (location.state ?? {}) as RentalFlowState
-  const handoverReport = flowState.handoverReport
+  const guestPending = useGuestRedirect()
+  const { bookings } = useRental()
+  const bookingId =
+    flowState.bookingId ??
+    bookings.find(
+      (booking) =>
+        booking.carId === carId &&
+        booking.status !== 'CANCELLED' &&
+        booking.status !== 'CLOSED',
+    )?.id
+
+  // Baseline comes from the saved handover inspection when navigation state
+  // does not carry it; the saved return report (if any) is shown as-is.
+  const [savedHandover, setSavedHandover] = useState<InspectionReport | null>(null)
+  const [savedReturn, setSavedReturn] = useState<InspectionReport | null>(null)
+  const [savedLoaded, setSavedLoaded] = useState(false)
+  useEffect(() => {
+    if (!bookingId) {
+      setSavedLoaded(true)
+      return
+    }
+    let cancelled = false
+    Promise.all([
+      fetchInspectionReport(bookingId, 'handover').catch(() => null),
+      fetchInspectionReport(bookingId, 'return').catch(() => null),
+    ])
+      .then(([handover, returnReport]) => {
+        if (cancelled) return
+        setSavedHandover(handover)
+        setSavedReturn(returnReport)
+      })
+      .finally(() => {
+        if (!cancelled) setSavedLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [bookingId])
+
+  const handoverReport =
+    flowState.handoverReport ??
+    (savedHandover
+      ? { odometer: savedHandover.mileage, fuel: savedHandover.energyLevel }
+      : undefined)
 
   const hasValidFlow = Boolean(
-    flowState.contractNumber &&
+    bookingId &&
+      flowState.contractNumber &&
       flowState.renter?.fullName &&
       flowState.renterApproved &&
-      flowState.officeApproved &&
       handoverReport,
   )
 
@@ -287,6 +340,18 @@ export default function ReturnReportPage() {
       file: photos[slot.key] as File,
     }))
 
+    for (const { file } of selectedPhotos) {
+      const invalid = validateUploadFile(file, 'image')
+      if (invalid) {
+        setError(
+          invalid === 'file_too_large'
+            ? rt.common.photoTooLarge
+            : rt.common.unsupportedPhoto,
+        )
+        return
+      }
+    }
+
     const odometer = Number(form.odometer)
 
     if (!Number.isFinite(odometer) || odometer < 0) {
@@ -334,8 +399,32 @@ export default function ReturnReportPage() {
       setVisibleReport(snapshot)
       setOriginalHash(digest)
       setCurrentHash(digest)
+
+      if (bookingId) {
+        const saved = await createInspectionReport({
+          bookingId,
+          kind: 'return',
+          inspector: flowState.renter?.fullName || 'Renter',
+          mileage: odometer,
+          energyLevel: Number(form.fuel) || 0,
+          inspectedAt: form.dateTime,
+          location: form.location.trim(),
+          damagesText: form.damages.trim(),
+          notes: form.notes.trim(),
+          // The File objects ride along for the storage upload; they stay
+          // out of the snapshot so the integrity hash shape is unchanged.
+          photos: photoDigests.map((photo, index) => ({
+            key: photo.key,
+            label: photo.label,
+            fileName: photo.name,
+            sha256: photo.sha256,
+            file: selectedPhotos[index].file,
+          })),
+        })
+        setSavedReturn(saved)
+      }
     } catch {
-      setError(rt.returnReport.hashError)
+      setError(rt.common.saveError)
     } finally {
       setIsProcessing(false)
     }
@@ -370,6 +459,14 @@ export default function ReturnReportPage() {
     visibleReport && hasValidNumber(handoverOdometer)
       ? visibleReport.odometer - Number(handoverOdometer)
       : null
+
+  /* Stored photos from the saved report (threaded via savedReturn so the
+     hashed local snapshot — and its integrity check — stays intact). */
+  const savedImages = [...(savedReturn?.images ?? [])].sort(
+    (a, b) => a.position - b.position,
+  )
+
+  if (guestPending || !savedLoaded) return <RentalLoading />
 
   if (!hasValidFlow) {
     return (
@@ -409,6 +506,12 @@ export default function ReturnReportPage() {
       className="min-h-screen bg-ivory px-4 py-10 text-ink"
     >
       <div className="mx-auto max-w-5xl space-y-7">
+
+        <p role="status" className="rounded-xl border border-stone/70 bg-linen px-4 py-3 text-sm text-olive">
+          {savedReturn
+            ? `${rt.common.inspectionSaved} ${new Date(savedReturn.inspectedAt).toLocaleString('ar-SY')} · ${savedReturn.mileage} ${rt.returnReport.kilometers}`
+            : rt.common.noInspectionYet}
+        </p>
 
         {/* Page Header */}
         <header className="space-y-4">
@@ -683,14 +786,30 @@ export default function ReturnReportPage() {
                       {rt.handoverReport.photoUploadLabel}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         capture="environment"
-                        onChange={(event) =>
-                          handlePhotoChange(
-                            slot.key,
-                            event.currentTarget.files?.[0] ?? null,
-                          )
-                        }
+                        onChange={(event) => {
+                          const file =
+                            event.currentTarget.files?.[0] ?? null
+                          if (file) {
+                            const invalid = validateUploadFile(
+                              file,
+                              'image',
+                            )
+                            if (invalid) {
+                              setError(
+                                invalid === 'file_too_large'
+                                  ? rt.common.photoTooLarge
+                                  : rt.common.unsupportedPhoto,
+                              )
+                              event.currentTarget.value = ''
+                              handlePhotoChange(slot.key, null)
+                              return
+                            }
+                            setError('')
+                          }
+                          handlePhotoChange(slot.key, file)
+                        }}
                         className="sr-only"
                       />
                     </label>
@@ -906,11 +1025,21 @@ export default function ReturnReportPage() {
               </h3>
 
               <div className="mt-4 space-y-3">
-                {visibleReport.photos.map((photo) => (
+                {visibleReport.photos.map((photo, index) => (
                   <div
                     key={photo.key}
                     className="rounded-xl bg-linen p-3"
                   >
+                    {savedImages[index]?.storagePath &&
+                      savedImages[index].src ===
+                        `sha256:${photo.sha256}` && (
+                        <StoredImage
+                          bucket={STORAGE_BUCKETS.inspectionPhotos}
+                          path={savedImages[index].storagePath}
+                          alt={photo.label}
+                          className="mb-3 aspect-[4/3] w-full rounded-lg object-cover"
+                        />
+                      )}
                     <p className="text-sm font-semibold text-forest">
                       {photo.label}
                     </p>

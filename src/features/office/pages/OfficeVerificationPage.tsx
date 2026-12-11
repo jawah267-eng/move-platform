@@ -1,29 +1,23 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { CheckCircle2, FileCheck2, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { useSignedStorageUrl } from '@/components/ui/StoredImage'
 import { useToast } from '@/components/ui/Toast'
-import { useAuth } from '@/features/auth/AuthContext'
+import { OfficeError } from '@/features/office/components/OfficeNotice'
+import { OfficePageSkeleton } from '@/features/office/components/OfficeSkeleton'
 import { useOffice } from '@/features/office/context/office-context'
-import { mockOffice } from '@/features/office/data/mockOffice'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
+import {
+  latestVerification,
+  officeService,
+  officeVerificationCurrent,
+  vehicleVerificationCurrent,
+  type OfficeVerificationRequest,
+  type VerificationDocumentInput,
+} from '@/features/office/services/officeService'
 import type { OfficeVehicle } from '@/features/office/types/office.types'
-import { usePlatform } from '@/features/platform/PlatformContext'
-import {
-  getLatestVerification,
-  isOfficeFleetVehicleVerificationCurrent,
-  isOfficeVerificationCurrent,
-} from '@/features/verification/services/verificationRules'
-import {
-  registerVerificationDocument,
-  releaseVerificationDocumentPreview,
-  submitVerification,
-} from '@/features/verification/services/verificationService'
-import type {
-  VerificationDocument,
-  VerificationDocumentKind,
-  VerificationRequest,
-} from '@/features/verification/types/verification'
 import { useI18n } from '@/i18n/context'
+import { STORAGE_BUCKETS, validateUploadFile } from '@/lib/storage'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 type OfficeFields = {
@@ -42,165 +36,254 @@ type VehicleFields = {
   registrationExpiresAt: string
 }
 
+function detailText(request: OfficeVerificationRequest | undefined, key: string): string {
+  const value = request?.details[key]
+  return typeof value === 'string' ? value : ''
+}
+
 function fieldsForVehicle(
   vehicle: OfficeVehicle | undefined,
-  requests: VerificationRequest[],
+  requests: OfficeVerificationRequest[],
 ): VehicleFields {
-  const request = vehicle
-    ? getLatestVerification(requests, 'vehicle', vehicle.id)
-    : undefined
-  if (request?.details.kind === 'vehicle') {
+  const request = vehicle ? latestVerification(requests, 'vehicle', vehicle.id) : undefined
+  if (request) {
     return {
-      registrationNumber: request.details.registrationNumber,
-      chassisNumber: request.details.chassisNumber,
-      insuranceCompany: request.details.insuranceCompany,
-      insurancePolicyNumber: request.details.insurancePolicyNumber,
-      insuranceExpiresAt: request.details.insuranceExpiresAt,
-      registrationExpiresAt: request.details.registrationExpiresAt,
+      registrationNumber: detailText(request, 'registrationNumber'),
+      chassisNumber: detailText(request, 'chassisNumber'),
+      insuranceCompany: detailText(request, 'insuranceCompany'),
+      insurancePolicyNumber: detailText(request, 'insurancePolicyNumber'),
+      insuranceExpiresAt: detailText(request, 'insuranceExpiresAt'),
+      registrationExpiresAt: detailText(request, 'registrationExpiresAt'),
     }
   }
   return {
     registrationNumber: vehicle?.plate ?? '',
-    chassisNumber: vehicle ? `MOCK-CHASSIS-${vehicle.id.toUpperCase()}` : '',
-    insuranceCompany: 'AERA Demo Insurance',
-    insurancePolicyNumber: vehicle ? `POL-${vehicle.id.toUpperCase()}` : '',
-    insuranceExpiresAt: '2030-12-31',
-    registrationExpiresAt: '2030-12-31',
+    chassisNumber: '',
+    insuranceCompany: '',
+    insurancePolicyNumber: '',
+    insuranceExpiresAt: '',
+    registrationExpiresAt: '',
   }
 }
 
 export default function OfficeVerificationPage() {
-  const { vehicles } = useOffice()
-  const { user } = useAuth()
-  const { data } = usePlatform()
+  const { vehicles, office, loading: officeLoading } = useOffice()
   const officeCopy = useOfficeCopy()
   const { copy: t } = useI18n()
   const { toast } = useToast()
   const systemCopy = t.platform.admin.verificationSystem
-  const [officeFields, setOfficeFields] = useState<OfficeFields>(() => {
-    const request = getLatestVerification(data.verificationRequests, 'office', mockOffice.id)
-    return request?.details.kind === 'office'
-      ? {
-          officeName: request.details.officeName,
-          ownerName: request.details.ownerName,
-          registrationNumber: request.details.registrationNumber,
-          registrationExpiresAt: request.details.registrationExpiresAt,
-        }
-      : {
-          officeName: mockOffice.name.en,
-          ownerName: mockOffice.contactName,
-          registrationNumber: 'CR-TEST-VALID-001',
-          registrationExpiresAt: '2030-12-31',
-        }
+  const [requests, setRequests] = useState<OfficeVerificationRequest[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [officeFields, setOfficeFields] = useState<OfficeFields>({
+    officeName: '',
+    ownerName: '',
+    registrationNumber: '',
+    registrationExpiresAt: '',
   })
+  const officeFieldsSeeded = useRef(false)
   const [vehicleId, setVehicleId] = useState('')
   const [vehicleFields, setVehicleFields] = useState<VehicleFields>(() =>
-    fieldsForVehicle(vehicles[0], data.verificationRequests),
+    fieldsForVehicle(undefined, []),
   )
-  const [officeDocument, setOfficeDocument] = useState<VerificationDocument | null>(null)
+  const [officeDocument, setOfficeDocument] = useState<VerificationDocumentInput | null>(null)
   const [vehicleRegistrationDocument, setVehicleRegistrationDocument] =
-    useState<VerificationDocument | null>(null)
+    useState<VerificationDocumentInput | null>(null)
   const [vehicleInsuranceDocument, setVehicleInsuranceDocument] =
-    useState<VerificationDocument | null>(null)
+    useState<VerificationDocumentInput | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const officeRequest = getLatestVerification(data.verificationRequests, 'office', mockOffice.id)
+  useEffect(() => {
+    let cancelled = false
+    officeService
+      .listVerificationRequests()
+      .then((list) => {
+        if (cancelled) return
+        setRequests(list)
+        setLoadError(false)
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [attempt])
+
+  const officeRequest = office
+    ? latestVerification(requests, 'office', office.id)
+    : undefined
   const selectedVehicle = vehicles.find((vehicle) => vehicle.id === vehicleId) ?? vehicles[0]
   const activeVehicleFields = vehicleId
     ? vehicleFields
-    : fieldsForVehicle(selectedVehicle, data.verificationRequests)
+    : fieldsForVehicle(selectedVehicle, requests)
   const vehicleRequest = selectedVehicle
-    ? getLatestVerification(data.verificationRequests, 'vehicle', selectedVehicle.id)
+    ? latestVerification(requests, 'vehicle', selectedVehicle.id)
     : undefined
-  const officeApproved = isOfficeVerificationCurrent(data.verificationRequests, mockOffice.id)
-  const vehicleApproved =
-    Boolean(
+  const officeApproved = office ? officeVerificationCurrent(requests, office.id) : false
+  const vehicleApproved = Boolean(
+    office &&
       selectedVehicle &&
-        isOfficeFleetVehicleVerificationCurrent(
-          data.verificationRequests,
-          mockOffice.id,
-          selectedVehicle,
-        ),
+      vehicleVerificationCurrent(requests, office.id, selectedVehicle),
+  )
+
+  // Seed the office form once, from the latest request or the office record.
+  useEffect(() => {
+    if (officeFieldsSeeded.current || loading || !office) return
+    officeFieldsSeeded.current = true
+    setOfficeFields(
+      officeRequest
+        ? {
+            officeName: detailText(officeRequest, 'officeName'),
+            ownerName: detailText(officeRequest, 'ownerName'),
+            registrationNumber: detailText(officeRequest, 'registrationNumber'),
+            registrationExpiresAt: detailText(officeRequest, 'registrationExpiresAt'),
+          }
+        : {
+            officeName: office.name.en,
+            ownerName: office.contactName,
+            registrationNumber: '',
+            registrationExpiresAt: '',
+          },
     )
+  }, [loading, office, officeRequest])
 
   useDocumentTitle(officeCopy.verification.title)
 
   const setOfficeField = (key: keyof OfficeFields, value: string) =>
     setOfficeFields((current) => ({ ...current, [key]: value }))
-  const setVehicleField = (key: keyof VehicleFields, value: string) =>
+  const setVehicleField = (key: keyof VehicleFields, value: string) => {
+    // Until a vehicle is picked explicitly the form shows the first car's
+    // record; the first edit pins that car so the typed value sticks.
+    if (!vehicleId && selectedVehicle) {
+      setVehicleId(selectedVehicle.id)
+      setVehicleFields({ ...activeVehicleFields, [key]: value })
+      return
+    }
     setVehicleFields((current) => ({ ...current, [key]: value }))
+  }
 
   const chooseDocument =
-    (kind: VerificationDocumentKind, setter: (document: VerificationDocument | null) => void) =>
+    (
+      kind: string,
+      setter: (document: VerificationDocumentInput | null) => void,
+    ) =>
     (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0]
       event.target.value = ''
       if (!file) return
-      const result = registerVerificationDocument(file, kind)
-      if (!result.ok) {
-        setError(
-          result.code === 'file_too_large'
-            ? t.platform.account.identity.form.fileTooLarge
-            : t.platform.account.identity.form.unsupportedFile,
-        )
+      const invalid = validateUploadFile(file, 'document')
+      if (invalid === 'file_too_large') {
+        setError(t.platform.account.identity.form.fileTooLarge)
         return
       }
-      if (kind === 'commercial_registration' && officeDocument) {
-        releaseVerificationDocumentPreview(officeDocument.id)
+      if (invalid) {
+        setError(t.platform.account.identity.form.unsupportedFile)
+        return
       }
-      if (kind === 'vehicle_registration' && vehicleRegistrationDocument) {
-        releaseVerificationDocumentPreview(vehicleRegistrationDocument.id)
-      }
-      if (kind === 'vehicle_insurance' && vehicleInsuranceDocument) {
-        releaseVerificationDocumentPreview(vehicleInsuranceDocument.id)
-      }
-      setter(result.document)
+      // The File is kept in state and uploaded by submitVerification once
+      // the request row (and therefore its id) exists.
+      setter({ kind, fileName: file.name, mediaType: file.type, file })
       setError('')
     }
 
   const mergeDocuments = (
-    existing: VerificationDocument[],
-    fresh: Array<VerificationDocument | null>,
-  ) => {
-    const all = [...fresh.filter((item): item is VerificationDocument => item !== null), ...existing]
-    return all.filter(
-      (document, index) =>
-        all.findIndex((candidate) => candidate.kind === document.kind) === index,
+    existing: { kind: string; fileName: string; storagePath: string | null }[],
+    fresh: Array<VerificationDocumentInput | null>,
+  ): VerificationDocumentInput[] => {
+    const chosen = fresh.filter(
+      (item): item is VerificationDocumentInput => item !== null,
     )
+    // Documents not replaced by a fresh file carry over with the storage
+    // path they were originally uploaded to.
+    const kept = existing
+      .filter((document) => !chosen.some((item) => item.kind === document.kind))
+      .map((document) => ({
+        kind: document.kind,
+        fileName: document.fileName,
+        mediaType: '',
+        storagePath: document.storagePath,
+      }))
+    return [...chosen, ...kept]
+  }
+
+  const allFilled = (fields: Record<string, string>) =>
+    Object.values(fields).every((value) => value.trim() !== '')
+
+  const submit = async (
+    kind: 'office' | 'vehicle',
+    entityId: string,
+    details: Record<string, unknown>,
+    documents: VerificationDocumentInput[],
+    requiredKinds: string[],
+    fields: Record<string, string>,
+    alreadyApproved: boolean,
+  ) => {
+    if (!office) return
+    if (alreadyApproved) {
+      toast({
+        title: officeCopy.verification.approved,
+        description: officeCopy.verification.submittedBody,
+      })
+      return
+    }
+    if (
+      !allFilled(fields) ||
+      !requiredKinds.every((required) =>
+        documents.some((document) => document.kind === required),
+      )
+    ) {
+      setError(officeCopy.verification.required)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const created = await officeService.submitVerification(
+        kind,
+        entityId,
+        office.name.en,
+        details,
+        documents,
+      )
+      setRequests((current) => [created, ...current])
+      toast({
+        title: officeCopy.verification.submitted,
+        description: officeCopy.verification.submittedBody,
+      })
+    } catch {
+      setError(officeCopy.common.errorBody)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const submitOffice = () => {
-    const documents = mergeDocuments(officeRequest?.documents ?? [], [officeDocument])
-    const result = submitVerification({
-      kind: 'office',
-      entityId: mockOffice.id,
-      applicantId: user?.id ?? mockOffice.id,
-      applicantName: mockOffice.name.en,
-      details: {
-        kind: 'office',
-        officeId: mockOffice.id,
-        ...officeFields,
-      },
-      documents,
-    })
-    handleResult(result)
+    if (!office) return
+    void submit(
+      'office',
+      office.id,
+      { kind: 'office', officeId: office.id, ...officeFields },
+      mergeDocuments(officeRequest?.documents ?? [], [officeDocument]),
+      ['commercial_registration'],
+      officeFields,
+      officeApproved,
+    )
   }
 
   const submitVehicle = () => {
-    if (!selectedVehicle) return
-    const documents = mergeDocuments(
-      vehicleRequest?.documents ?? [],
-      [vehicleRegistrationDocument, vehicleInsuranceDocument],
-    )
-    const result = submitVerification({
-      kind: 'vehicle',
-      entityId: selectedVehicle.id,
-      applicantId: user?.id ?? mockOffice.id,
-      applicantName: mockOffice.name.en,
-      details: {
+    if (!office || !selectedVehicle) return
+    void submit(
+      'vehicle',
+      selectedVehicle.id,
+      {
         kind: 'vehicle',
-        officeId: mockOffice.id,
+        officeId: office.id,
         vehicleId: selectedVehicle.id,
         ownerName: officeFields.ownerName,
         make: selectedVehicle.make,
@@ -209,35 +292,14 @@ export default function OfficeVerificationPage() {
         plate: selectedVehicle.plate,
         ...activeVehicleFields,
       },
-      documents,
-    })
-    handleResult(result)
-  }
-
-  const handleResult = (result: ReturnType<typeof submitVerification>) => {
-    setBusy(false)
-    if (!result.ok) {
-      if (result.code === 'already_approved') {
-        toast({
-          title: officeCopy.verification.approved,
-          description: officeCopy.verification.submittedBody,
-        })
-        return
-      }
-      setError(officeCopy.verification.required)
-      return
-    }
-    setError('')
-    toast({
-      title: officeCopy.verification.submitted,
-      description: officeCopy.verification.submittedBody,
-    })
-  }
-
-  const submitWithBusy = (action: () => void) => {
-    setBusy(true)
-    setError('')
-    action()
+      mergeDocuments(vehicleRequest?.documents ?? [], [
+        vehicleRegistrationDocument,
+        vehicleInsuranceDocument,
+      ]),
+      ['vehicle_registration', 'vehicle_insurance'],
+      activeVehicleFields,
+      vehicleApproved,
+    )
   }
 
   const officeStoredDocument = officeRequest?.documents.find(
@@ -250,14 +312,29 @@ export default function OfficeVerificationPage() {
     (document) => document.kind === 'vehicle_insurance',
   )
 
+  if (officeLoading || loading) {
+    return <OfficePageSkeleton />
+  }
+
+  if (loadError) {
+    return (
+      <OfficeError
+        title={officeCopy.common.errorTitle}
+        body={officeCopy.common.errorBody}
+        retryLabel={officeCopy.common.retry}
+        onRetry={() => {
+          setLoading(true)
+          setAttempt((current) => current + 1)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="space-y-7">
       <header>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-4xl text-ink">{officeCopy.verification.title}</h1>
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-[10px] font-semibold text-amber-900">
-            {systemCopy.demoBadge}
-          </span>
         </div>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-ink/55">
           {officeCopy.verification.subtitle}
@@ -289,9 +366,11 @@ export default function OfficeVerificationPage() {
           label={systemCopy.documentKinds.commercial_registration}
           fileName={officeDocument?.fileName ?? officeStoredDocument?.fileName}
           hint={officeCopy.verification.fileHint}
+          viewLabel={officeCopy.verification.viewDocument}
+          storagePath={officeDocument ? null : officeStoredDocument?.storagePath}
           onChange={chooseDocument('commercial_registration', setOfficeDocument)}
         />
-        <Button type="button" className="mt-4" disabled={busy} onClick={() => submitWithBusy(submitOffice)}>
+        <Button type="button" className="mt-4" disabled={busy} onClick={submitOffice}>
           <FileCheck2 className="size-4" aria-hidden="true" />
           {officeCopy.verification.submit}
         </Button>
@@ -318,7 +397,7 @@ export default function OfficeVerificationPage() {
             onChange={(event) => {
               const nextVehicle = vehicles.find((vehicle) => vehicle.id === event.target.value)
               setVehicleId(event.target.value)
-              setVehicleFields(fieldsForVehicle(nextVehicle, data.verificationRequests))
+              setVehicleFields(fieldsForVehicle(nextVehicle, requests))
               setVehicleRegistrationDocument(null)
               setVehicleInsuranceDocument(null)
               setError('')
@@ -348,19 +427,29 @@ export default function OfficeVerificationPage() {
                 label={systemCopy.documentKinds.vehicle_registration}
                 fileName={vehicleRegistrationDocument?.fileName ?? vehicleStoredRegistration?.fileName}
                 hint={officeCopy.verification.fileHint}
+                viewLabel={officeCopy.verification.viewDocument}
+                storagePath={
+                  vehicleRegistrationDocument
+                    ? null
+                    : vehicleStoredRegistration?.storagePath
+                }
                 onChange={chooseDocument('vehicle_registration', setVehicleRegistrationDocument)}
               />
               <UploadField
                 label={systemCopy.documentKinds.vehicle_insurance}
                 fileName={vehicleInsuranceDocument?.fileName ?? vehicleStoredInsurance?.fileName}
                 hint={officeCopy.verification.fileHint}
+                viewLabel={officeCopy.verification.viewDocument}
+                storagePath={
+                  vehicleInsuranceDocument ? null : vehicleStoredInsurance?.storagePath
+                }
                 onChange={chooseDocument('vehicle_insurance', setVehicleInsuranceDocument)}
               />
             </div>
             {!vehicleApproved && (
               <p className="mt-3 text-[11px] text-sage">{officeCopy.verification.locked}</p>
             )}
-            <Button type="button" className="mt-4" disabled={busy} onClick={() => submitWithBusy(submitVehicle)}>
+            <Button type="button" className="mt-4" disabled={busy} onClick={submitVehicle}>
               <FileCheck2 className="size-4" aria-hidden="true" />
               {officeCopy.verification.submit}
             </Button>
@@ -412,26 +501,44 @@ function UploadField({
   label,
   fileName,
   hint,
+  viewLabel,
+  storagePath,
   onChange,
 }: {
   label: string
   fileName?: string
   hint: string
+  viewLabel: string
+  /** Stored document's verification-documents path, when one exists. */
+  storagePath?: string | null
   onChange: (event: ChangeEvent<HTMLInputElement>) => void
 }) {
+  const signedUrl = useSignedStorageUrl(STORAGE_BUCKETS.verificationDocuments, storagePath)
   return (
-    <label className="mt-4 block rounded-xl border border-dashed border-ink/20 bg-linen/60 p-4">
-      <span className="block text-xs font-medium text-ink">{label}</span>
-      <span className="mt-1 block truncate text-[11px] text-ink/55">
-        {fileName ?? hint}
-      </span>
-      <input
-        type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
-        className="mt-3 block w-full text-[11px] text-ink/55 file:me-3 file:rounded-full file:border-0 file:bg-forest file:px-3 file:py-2 file:text-[10px] file:font-medium file:text-ivory"
-        onChange={onChange}
-      />
-    </label>
+    <div className="mt-4 rounded-xl border border-dashed border-ink/20 bg-linen/60 p-4">
+      <label className="block">
+        <span className="block text-xs font-medium text-ink">{label}</span>
+        <span className="mt-1 block truncate text-[11px] text-ink/55">
+          {fileName ?? hint}
+        </span>
+        <input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          className="mt-3 block w-full text-[11px] text-ink/55 file:me-3 file:rounded-full file:border-0 file:bg-forest file:px-3 file:py-2 file:text-[10px] file:font-medium file:text-ivory"
+          onChange={onChange}
+        />
+      </label>
+      {signedUrl && (
+        <a
+          href={signedUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-block text-[11px] font-medium text-forest underline-offset-2 hover:underline"
+        >
+          {viewLabel}
+        </a>
+      )}
+    </div>
   )
 }
 

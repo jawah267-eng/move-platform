@@ -10,13 +10,14 @@ import {
   usePlatformFormatters,
 } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export default function MyContractsPage() {
   const { user } = useAuth()
-  const { data } = usePlatform()
+  const { data, loading } = usePlatform()
   const { copy: t, lang } = useI18n()
   const { date } = usePlatformFormatters()
   useDocumentTitle(t.platform.account.title)
@@ -39,6 +40,8 @@ export default function MyContractsPage() {
         <div className="mt-8">
           <AccountTabs />
         </div>
+
+        <PlatformStatus className="mt-6" />
 
         <Link
           to="/scenario/customer"
@@ -89,7 +92,7 @@ export default function MyContractsPage() {
           </div>
         )}
 
-        {contracts.length === 0 ? (
+        {contracts.length === 0 && loading ? null : contracts.length === 0 ? (
           <div className="mt-8 rounded-[1.75rem] border border-dashed border-ink/15 bg-linen px-6 py-16 text-center">
             <CarFront className="mx-auto size-8 text-ink/20" aria-hidden="true" />
             <h2 className="mt-4 font-display text-3xl text-ink">

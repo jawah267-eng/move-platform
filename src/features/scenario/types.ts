@@ -112,6 +112,7 @@ export type ScenarioState = {
     insuranceIncluded: boolean
     insurancePlan: LocalizedText
     deposit: number
+    signedAt: string
     fuelPolicy: LocalizedText
     latePolicy: LocalizedText
     terms: LocalizedText[]

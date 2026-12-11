@@ -1,22 +1,30 @@
-import type { IdentityDocument, PlatformUser } from '@/features/platform/types'
-import { getPlatformState, saveVerificationRequest } from '@/features/platform/platformService'
+import { loc, supabase, type Localized } from '@/lib/supabase'
 import {
-  verifyCommercialRegistration,
-} from '@/features/verification/services/commercialRegistryService'
-import { verifySyrianIdentity } from '@/features/verification/services/civilRegistryService'
-import { verifyDrivingLicense } from '@/features/verification/services/licenseService'
-import { verifyInsurancePolicy } from '@/features/verification/services/insuranceService'
-import { verifyPassport } from '@/features/verification/services/passportService'
-import { verifyVehicleRegistration } from '@/features/verification/services/transportService'
+  STORAGE_BUCKETS,
+  registerPendingFile,
+  releasePendingFile,
+  removeFromStorage,
+  storagePaths,
+  takePendingFile,
+  uploadToStorage,
+  validateUploadFile,
+} from '@/lib/storage'
+import { requestCommercialRegistryCheck } from '@/features/verification/services/commercialRegistryService'
+import { requestCivilRegistryCheck } from '@/features/verification/services/civilRegistryService'
+import { requestDrivingLicenseCheck } from '@/features/verification/services/licenseService'
+import { requestInsuranceCheck } from '@/features/verification/services/insuranceService'
+import { requestPassportCheck } from '@/features/verification/services/passportService'
+import { requestTransportCheck } from '@/features/verification/services/transportService'
 import {
   getLatestVerification,
   getRequiredAuthorities,
-  hasSuccessfulAuthorityChecks,
+  hasFailedAuthorityChecks,
   isVerificationApproved,
 } from '@/features/verification/services/verificationRules'
-import { makeAuthorityCheck } from '@/features/verification/services/verificationResults'
+import { getCheckStatus } from '@/features/verification/services/verificationResults'
 import type {
   VerificationAuthority,
+  VerificationAuthorityCheck,
   VerificationDocument,
   VerificationDocumentKind,
   VerificationEvent,
@@ -24,6 +32,19 @@ import type {
   VerificationRequest,
   VerificationStatus,
 } from '@/features/verification/types/verification'
+
+/**
+ * Live Supabase verification service.
+ *
+ * Requests/documents/checks/events live in verification_requests,
+ * verification_documents, verification_checks and verification_events
+ * (RLS: applicant or admin; checks are admin-managed).
+ *
+ * Honesty rule: no external registry is connected, so requesting an
+ * authority check only writes a PENDING verification_checks row. Nothing
+ * here invents a VALID/INVALID registry answer, and approval is an explicit
+ * human decision via decideVerificationRequest.
+ */
 
 export type NewVerificationSubmission = {
   kind: VerificationKind
@@ -46,6 +67,9 @@ export type VerificationActionResult =
         | 'not_ready'
         | 'reason_required'
         | 'already_approved'
+        | 'not_authenticated'
+        | 'save_failed'
+        | 'upload_failed'
     }
 
 const requiredDocuments: Record<VerificationKind, VerificationDocumentKind[]> = {
@@ -68,22 +92,188 @@ function nowIso(): string {
   return new Date().toISOString()
 }
 
-function makeEvent(
-  action: VerificationEvent['action'],
-  actor: string,
-  at: string,
-  en: string,
-  ar: string,
-): VerificationEvent {
-  return { id: makeId('vev'), action, actor, at, message: { en, ar } }
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/* ------------------------------------------------------------------ rows */
+
+type RequestRow = {
+  id: string
+  kind: VerificationKind
+  entity_id: string
+  applicant_profile_id: string | null
+  legacy_applicant_id: string | null
+  applicant_name: string
+  status: VerificationStatus
+  details: VerificationRequest['details']
+  submitted_at: string
+  reviewer: string | null
+  reviewed_at: string | null
+  rejection_reason: string | null
+  updated_at: string
+  documents:
+    | {
+        id: string
+        kind: VerificationDocumentKind
+        file_name: string
+        media_type: string | null
+        storage_path: string | null
+        uploaded_at: string
+      }[]
+    | null
+  checks:
+    | {
+        authority: VerificationAuthority
+        status: VerificationAuthorityCheck['status']
+        requested_at: string | null
+        responded_at: string | null
+        message: Localized
+      }[]
+    | null
+  events:
+    | {
+        id: string
+        action: VerificationEvent['action']
+        actor: string
+        occurred_at: string
+        message: Localized
+      }[]
+    | null
 }
 
-function detailsMatchKind(request: NewVerificationSubmission): boolean {
-  return request.details.kind === request.kind
+const REQUEST_SELECT =
+  '*, documents:verification_documents(*), checks:verification_checks(*), events:verification_events(*)'
+
+function mapRequest(row: RequestRow): VerificationRequest {
+  const checks: VerificationRequest['checks'] = {}
+  for (const check of row.checks ?? []) {
+    checks[check.authority] = {
+      authority: check.authority,
+      status: check.status,
+      requestedAt: check.requested_at,
+      respondedAt: check.responded_at,
+      message: check.message
+        ? { en: loc(check.message, 'en'), ar: loc(check.message, 'ar') }
+        : null,
+    }
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    entityId: row.entity_id,
+    applicantId: row.applicant_profile_id ?? row.legacy_applicant_id ?? '',
+    applicantName: row.applicant_name,
+    status: row.status,
+    details: row.details,
+    documents: (row.documents ?? []).map((document) => ({
+      id: document.id,
+      kind: document.kind,
+      fileName: document.file_name,
+      mediaType: document.media_type ?? '',
+      storagePath: document.storage_path ?? null,
+      uploadedAt: document.uploaded_at,
+    })),
+    checks,
+    submittedAt: row.submitted_at,
+    updatedAt: row.updated_at,
+    reviewer: row.reviewer,
+    reviewedAt: row.reviewed_at,
+    rejectionReason: row.rejection_reason,
+    history: (row.events ?? [])
+      .map((event) => ({
+        id: event.id,
+        action: event.action,
+        actor: event.actor,
+        at: event.occurred_at,
+        message: { en: loc(event.message, 'en'), ar: loc(event.message, 'ar') },
+      }))
+      .sort((left, right) => left.at.localeCompare(right.at)),
+  }
 }
+
+async function fetchRequests(
+  filter?: { kind: VerificationKind; entityId: string },
+): Promise<VerificationRequest[]> {
+  let query = supabase
+    .from('verification_requests')
+    .select(REQUEST_SELECT)
+    .order('submitted_at', { ascending: false })
+  if (filter) {
+    query = query.eq('kind', filter.kind).eq('entity_id', filter.entityId)
+  }
+  const { data, error } = await query
+  if (error) throw error
+  return ((data ?? []) as unknown as RequestRow[]).map(mapRequest)
+}
+
+async function fetchRequest(requestId: string): Promise<VerificationRequest | null> {
+  const { data, error } = await supabase
+    .from('verification_requests')
+    .select(REQUEST_SELECT)
+    .eq('id', requestId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? mapRequest(data as unknown as RequestRow) : null
+}
+
+export async function getVerificationRequests(): Promise<VerificationRequest[]> {
+  return fetchRequests()
+}
+
+export async function getLatestEntityVerification(
+  kind: VerificationKind,
+  entityId: string,
+): Promise<VerificationRequest | undefined> {
+  const requests = await fetchRequests({ kind, entityId })
+  return getLatestVerification(requests, kind, entityId)
+}
+
+/* -------------------------------------------------------------- documents */
+
+/**
+ * Validates a chosen file locally, keeps an object-URL preview for this
+ * session, and stashes the File itself so submitVerification can upload it
+ * to the private verification-documents bucket once the request row (and
+ * therefore its id, part of the storage path) exists.
+ */
+export function registerVerificationDocument(
+  file: File,
+  kind: VerificationDocumentKind,
+):
+  | { ok: true; document: VerificationDocument }
+  | { ok: false; code: 'unsupported_file' | 'file_too_large' } {
+  const invalid = validateUploadFile(file, 'document')
+  if (invalid === 'unsupported_file' || invalid === 'file_too_large') {
+    return { ok: false, code: invalid }
+  }
+  const document: VerificationDocument = {
+    id: makeId('vdoc'),
+    kind,
+    fileName: file.name,
+    mediaType: file.type,
+    storagePath: null,
+    uploadedAt: nowIso(),
+  }
+  previewUrls.set(document.id, URL.createObjectURL(file))
+  registerPendingFile(document.id, file)
+  return { ok: true, document }
+}
+
+export function getVerificationDocumentPreview(documentId: string): string | null {
+  return previewUrls.get(documentId) ?? null
+}
+
+export function releaseVerificationDocumentPreview(documentId: string): void {
+  const url = previewUrls.get(documentId)
+  if (url) URL.revokeObjectURL(url)
+  previewUrls.delete(documentId)
+  releasePendingFile(documentId)
+}
+
+/* ----------------------------------------------------------------- submit */
 
 function validSubmissionDetails(request: NewVerificationSubmission): boolean {
-  if (!detailsMatchKind(request)) return false
+  if (request.details.kind !== request.kind) return false
   const details = request.details
   if (details.kind === 'office') {
     return Boolean(
@@ -134,7 +324,9 @@ function validSubmissionDetails(request: NewVerificationSubmission): boolean {
   )
 }
 
-function hasRequiredDocuments(request: Pick<VerificationRequest, 'kind' | 'documents'>): boolean {
+function hasRequiredDocuments(
+  request: Pick<VerificationRequest, 'kind' | 'documents'>,
+): boolean {
   const available = new Set(request.documents.map((document) => document.kind))
   return requiredDocuments[request.kind].every((kind) => available.has(kind))
 }
@@ -163,12 +355,26 @@ function matchesExistingSubmission(
   )
 }
 
-function identityForRequest(
-  request: VerificationRequest,
-  existing: PlatformUser['identity'],
-): PlatformUser['identity'] | undefined {
-  if (request.kind !== 'syrian_tenant' && request.kind !== 'foreign_tenant') return undefined
+async function insertEvent(
+  requestId: string,
+  action: VerificationEvent['action'],
+  actor: string,
+  en: string,
+  ar: string,
+): Promise<void> {
+  await supabase.from('verification_events').insert({
+    verification_request_id: requestId,
+    action,
+    actor,
+    occurred_at: nowIso(),
+    message: { en, ar },
+  })
+}
 
+/** Keeps identity_records in step for tenant verifications. Best-effort. */
+async function syncIdentityRecord(request: VerificationRequest): Promise<void> {
+  if (request.kind !== 'syrian_tenant' && request.kind !== 'foreign_tenant') return
+  if (!UUID_RE.test(request.applicantId)) return
   const status =
     request.status === 'APPROVED'
       ? 'VERIFIED'
@@ -177,181 +383,256 @@ function identityForRequest(
         : request.status === 'REJECTED' || request.status === 'REQUIRES_RESUBMISSION'
           ? 'REJECTED'
           : 'PENDING'
-  const identityDocuments: IdentityDocument[] = []
-  for (const document of request.documents) {
-    if (document.kind === 'national_id' || document.kind === 'passport') {
-      identityDocuments.push({
-        kind: document.kind,
-        fileName: document.fileName,
-        uploadedAt: document.uploadedAt,
-      })
-    }
-    if (document.kind === 'driving_license') {
-      identityDocuments.push({
-        kind: 'driving_licence',
-        fileName: document.fileName,
-        uploadedAt: document.uploadedAt,
-      })
-    }
-  }
-  const isApproved = request.status === 'APPROVED'
   const expiryDates =
     request.details.kind === 'foreign_tenant'
       ? [request.details.passportExpiresAt, request.details.drivingLicenseExpiresAt]
       : []
-  const expiresAt = isApproved
-    ? expiryDates.length
-      ? expiryDates.sort()[0]
-      : new Date(new Date().setFullYear(new Date().getFullYear() + 2))
-          .toISOString()
-          .slice(0, 10)
-    : null
-  return {
-    ...existing,
-    status,
-    submittedAt: request.submittedAt,
-    reviewedAt: request.reviewedAt,
-    reviewer: request.reviewer,
-    rejectionReason: request.rejectionReason,
-    expiresAt,
-    documents: identityDocuments,
-  }
-}
-
-function saveRequest(request: VerificationRequest): void {
-  const user = getPlatformState().users.find((item) => item.id === request.entityId)
-  saveVerificationRequest(
-    request,
-    user ? identityForRequest(request, user.identity) : undefined,
+  await supabase.from('identity_records').upsert(
+    {
+      profile_id: request.applicantId,
+      status,
+      submitted_at: request.submittedAt,
+      reviewed_at: request.reviewedAt,
+      reviewer: request.reviewer,
+      rejection_reason: request.rejectionReason,
+      expires_at:
+        request.status === 'APPROVED' && expiryDates.length
+          ? [...expiryDates].sort()[0]
+          : null,
+    },
+    { onConflict: 'profile_id' },
   )
 }
 
-export function getVerificationRequests(): VerificationRequest[] {
-  return getPlatformState().verificationRequests
+/** Verification document kinds that also belong on the identity record. */
+const identityKindByVerificationKind: Partial<
+  Record<VerificationDocumentKind, 'national_id' | 'passport' | 'driving_licence'>
+> = {
+  national_id: 'national_id',
+  passport: 'passport',
+  driving_license: 'driving_licence',
 }
 
-export function getLatestEntityVerification(
+/**
+ * Tenant identity mirror: the same files submitted for verification are also
+ * uploaded to the private identity-documents bucket and recorded in
+ * identity_documents, so the identity record carries viewable documents too.
+ * Best-effort — a failure here never fails the verification submit (the
+ * verification-documents copy is the one the review desk reads). Documents
+ * carried over from an earlier submission have no File in this session, so
+ * they are skipped; their identity rows from that earlier submit stand.
+ */
+async function mirrorTenantIdentityDocuments(
   kind: VerificationKind,
-  entityId: string,
-): VerificationRequest | undefined {
-  return getLatestVerification(getVerificationRequests(), kind, entityId)
-}
+  userId: string,
+  submittedAt: string,
+  entries: { document: VerificationDocument; file: File | null }[],
+): Promise<void> {
+  if (kind !== 'syrian_tenant' && kind !== 'foreign_tenant') return
+  const mirrorable = entries.flatMap(({ document, file }) => {
+    const identityKind = identityKindByVerificationKind[document.kind]
+    return file && identityKind ? [{ document, file, identityKind }] : []
+  })
+  if (mirrorable.length === 0) return
 
-export function registerVerificationDocument(
-  file: File,
-  kind: VerificationDocumentKind,
-):
-  | { ok: true; document: VerificationDocument }
-  | { ok: false; code: 'unsupported_file' | 'file_too_large' } {
-  const supportedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-  if (!supportedTypes.includes(file.type)) return { ok: false, code: 'unsupported_file' }
-  if (file.size > 10 * 1024 * 1024) return { ok: false, code: 'file_too_large' }
-  const document: VerificationDocument = {
-    id: makeId('vdoc'),
-    kind,
-    fileName: file.name,
-    mediaType: file.type,
-    uploadedAt: nowIso(),
+  const uploadedPaths: string[] = []
+  try {
+    // syncIdentityRecord normally created the record already; create it here
+    // if it is missing, mirroring submitIdentity in platformService.
+    const { data: existing, error: existingError } = await supabase
+      .from('identity_records')
+      .select('id')
+      .eq('profile_id', userId)
+      .maybeSingle()
+    if (existingError) throw existingError
+    let recordId = existing ? (existing as { id: string }).id : ''
+    if (!recordId) {
+      const { data, error } = await supabase
+        .from('identity_records')
+        .insert({ profile_id: userId, status: 'PENDING', submitted_at: submittedAt })
+        .select('id')
+        .single()
+      if (error || !data) throw error ?? new Error('identity record insert failed')
+      recordId = (data as { id: string }).id
+    }
+
+    const rows = []
+    for (const { document, file, identityKind } of mirrorable) {
+      const uploaded = await uploadToStorage(
+        STORAGE_BUCKETS.identityDocuments,
+        storagePaths.identityDocument(userId, identityKind, file),
+        file,
+      )
+      uploadedPaths.push(uploaded.path)
+      rows.push({
+        identity_record_id: recordId,
+        kind: identityKind,
+        file_name: document.fileName,
+        storage_path: uploaded.path,
+        uploaded_at: submittedAt,
+      })
+    }
+    const { error: docError } = await supabase
+      .from('identity_documents')
+      .upsert(rows, { onConflict: 'identity_record_id,kind,file_name' })
+    if (docError) throw docError
+  } catch (error) {
+    await removeFromStorage(STORAGE_BUCKETS.identityDocuments, uploadedPaths)
+    console.warn('Identity document mirror failed; verification submit stands.', error)
   }
-  previewUrls.set(document.id, URL.createObjectURL(file))
-  return { ok: true, document }
 }
 
-export function getVerificationDocumentPreview(documentId: string): string | null {
-  return previewUrls.get(documentId) ?? null
-}
-
-export function releaseVerificationDocumentPreview(documentId: string): void {
-  const url = previewUrls.get(documentId)
-  if (url) URL.revokeObjectURL(url)
-  previewUrls.delete(documentId)
-}
-
-export function submitVerification(
+export async function submitVerification(
   input: NewVerificationSubmission,
-): VerificationActionResult {
+): Promise<VerificationActionResult> {
   if (!validSubmissionDetails(input)) return { ok: false, code: 'invalid_details' }
   if (!hasRequiredDocuments(input)) return { ok: false, code: 'missing_documents' }
-  const previous = getLatestVerification(getVerificationRequests(), input.kind, input.entityId)
+
+  const { data: auth } = await supabase.auth.getUser()
+  const userId = auth.user?.id
+  if (!userId) return { ok: false, code: 'not_authenticated' }
+
+  let previous: VerificationRequest | undefined
+  try {
+    previous = await getLatestEntityVerification(input.kind, input.entityId)
+  } catch {
+    return { ok: false, code: 'save_failed' }
+  }
   if (
-    isVerificationApproved(previous) &&
     previous &&
+    isVerificationApproved(previous) &&
     matchesExistingSubmission(previous, input)
   ) {
     return { ok: false, code: 'already_approved' }
   }
-  if (
-    !requiredDocuments[input.kind].every((kind) =>
-      input.documents.some(
-        (document) =>
-          document.kind === kind && previewUrls.has(document.id),
-      ),
-    )
-  ) {
-    return { ok: false, code: 'missing_documents' }
-  }
 
   const at = nowIso()
-  const request: VerificationRequest = {
-    id: makeId('ver'),
-    kind: input.kind,
-    entityId: input.entityId,
-    applicantId: input.applicantId,
-    applicantName: input.applicantName,
-    status: 'PENDING_REVIEW',
-    details: input.details,
-    documents: input.documents.map((document) => ({
-      ...document,
-      uploadedAt: document.uploadedAt || at,
-    })),
-    checks: {},
-    submittedAt: at,
-    updatedAt: at,
-    reviewer: null,
-    reviewedAt: null,
-    rejectionReason: null,
-    history: [
-      makeEvent(
-        previous ? 'RESUBMITTED' : 'SUBMITTED',
-        input.applicantName,
-        at,
-        previous ? 'Updated verification documents submitted.' : 'Verification documents submitted.',
-        previous ? 'تم تقديم مستندات التحقق المحدّثة.' : 'تم تقديم مستندات التحقق.',
-      ),
-    ],
+  const { data, error } = await supabase
+    .from('verification_requests')
+    .insert({
+      kind: input.kind,
+      entity_id: input.entityId,
+      // RLS requires the applicant to be the signed-in user.
+      applicant_profile_id: userId,
+      legacy_applicant_id: UUID_RE.test(input.applicantId) ? null : input.applicantId,
+      applicant_name: input.applicantName,
+      status: 'PENDING_REVIEW',
+      details: input.details,
+      submitted_at: at,
+    })
+    .select('id')
+    .single()
+  if (error || !data) return { ok: false, code: 'save_failed' }
+  const requestId = (data as { id: string }).id
+
+  // Upload each freshly chosen file to the private verification-documents
+  // bucket ({authUid}/{requestId}/{kind}-{uuid}.ext). Documents carried over
+  // from an earlier submission have no pending file and keep the storage
+  // path they already carry.
+  const entries = input.documents.map((document) => ({
+    document,
+    file: takePendingFile(document.id),
+    storagePath: document.storagePath ?? null,
+  }))
+  const uploadedPaths: string[] = []
+  try {
+    for (const entry of entries) {
+      if (!entry.file) continue
+      const uploaded = await uploadToStorage(
+        STORAGE_BUCKETS.verificationDocuments,
+        storagePaths.verificationDocument(userId, requestId, entry.document.kind, entry.file),
+        entry.file,
+      )
+      uploadedPaths.push(uploaded.path)
+      entry.storagePath = uploaded.path
+    }
+  } catch {
+    // Roll back the files that did upload and re-stash every chosen file so
+    // the applicant can simply submit again. The request row above already
+    // exists and stays (no documents attached); the resubmit creates a new
+    // request, which is the latest one the review desk reads.
+    await removeFromStorage(STORAGE_BUCKETS.verificationDocuments, uploadedPaths)
+    for (const entry of entries) {
+      if (entry.file) registerPendingFile(entry.document.id, entry.file)
+    }
+    return { ok: false, code: 'upload_failed' }
   }
-  saveRequest(request)
-  return { ok: true, code: 'ok', request }
+
+  if (entries.length) {
+    const { error: documentsError } = await supabase
+      .from('verification_documents')
+      .insert(
+        entries.map(({ document, file, storagePath }) => ({
+          // A carried-over document's id is the previous request's row id;
+          // give this request's row a fresh id instead of colliding with it.
+          id: file ? document.id : makeId('vdoc'),
+          verification_request_id: requestId,
+          kind: document.kind,
+          file_name: document.fileName,
+          media_type: document.mediaType || null,
+          storage_path: storagePath,
+          uploaded_at: document.uploadedAt || at,
+        })),
+      )
+    if (documentsError) {
+      await removeFromStorage(STORAGE_BUCKETS.verificationDocuments, uploadedPaths)
+      for (const entry of entries) {
+        if (entry.file) registerPendingFile(entry.document.id, entry.file)
+      }
+      return { ok: false, code: 'save_failed' }
+    }
+  }
+
+  // No verification_checks rows yet: they are admin-managed, and a missing
+  // row reads as NOT_REQUESTED until an admin requests the check.
+  await insertEvent(
+    requestId,
+    previous ? 'RESUBMITTED' : 'SUBMITTED',
+    input.applicantName,
+    previous
+      ? 'Updated verification documents submitted.'
+      : 'Verification documents submitted.',
+    previous ? 'تم تقديم مستندات التحقق المحدّثة.' : 'تم تقديم مستندات التحقق.',
+  )
+
+  const saved = await fetchRequest(requestId).catch(() => null)
+  if (!saved) return { ok: false, code: 'save_failed' }
+  await syncIdentityRecord(saved)
+  await mirrorTenantIdentityDocuments(input.kind, userId, at, entries)
+  return { ok: true, code: 'ok', request: saved }
 }
 
-function runSimulatedAuthority(
+/* --------------------------------------------------------- authority check */
+
+function requestAuthorityCheck(
   request: VerificationRequest,
   authority: VerificationAuthority,
-) {
+  at: string,
+): VerificationAuthorityCheck | null {
   switch (authority) {
     case 'COMMERCIAL_REGISTRY':
       return request.details.kind === 'office'
-        ? verifyCommercialRegistration(request.details)
+        ? requestCommercialRegistryCheck(request.details, at)
         : null
     case 'TRANSPORT':
       return request.details.kind === 'vehicle'
-        ? verifyVehicleRegistration(request.details)
+        ? requestTransportCheck(request.details, at)
         : null
     case 'INSURANCE':
       return request.details.kind === 'vehicle'
-        ? verifyInsurancePolicy(request.details)
+        ? requestInsuranceCheck(request.details, at)
         : null
     case 'CIVIL_REGISTRY':
       return request.details.kind === 'syrian_tenant'
-        ? verifySyrianIdentity(request.details)
+        ? requestCivilRegistryCheck(request.details, at)
         : null
     case 'PASSPORT':
       return request.details.kind === 'foreign_tenant'
-        ? verifyPassport(request.details)
+        ? requestPassportCheck(request.details, at)
         : null
     case 'DRIVING_LICENSE':
       return request.details.kind === 'foreign_tenant'
-        ? verifyDrivingLicense(request.details)
+        ? requestDrivingLicenseCheck(request.details, at)
         : null
   }
 }
@@ -365,11 +646,22 @@ const authorityLabels: Record<VerificationAuthority, { en: string; ar: string }>
   DRIVING_LICENSE: { en: 'driving licence service', ar: 'خدمة رخص القيادة' },
 }
 
-export function runVerificationCheck(
+/**
+ * Records that an authority check was requested. There is no registry
+ * integration, so the check stays PENDING with no result — the request moves
+ * to PENDING_EXTERNAL_VERIFICATION and no response event is fabricated.
+ * verification_checks is admin-managed by RLS, so this is an admin action.
+ */
+export async function runVerificationCheck(
   requestId: string,
   authority: VerificationAuthority,
-): VerificationActionResult {
-  const request = getVerificationRequests().find((item) => item.id === requestId)
+): Promise<VerificationActionResult> {
+  let request: VerificationRequest | null
+  try {
+    request = await fetchRequest(requestId)
+  } catch {
+    return { ok: false, code: 'save_failed' }
+  }
   if (!request) return { ok: false, code: 'not_found' }
   if (
     request.status === 'APPROVED' ||
@@ -382,75 +674,77 @@ export function runVerificationCheck(
   if (!getRequiredAuthorities(request.kind).includes(authority)) {
     return { ok: false, code: 'wrong_authority' }
   }
-  const result = runSimulatedAuthority(request, authority)
-  if (!result) return { ok: false, code: 'wrong_authority' }
+  const currentStatus = getCheckStatus(request, authority)
+  if (currentStatus !== 'NOT_REQUESTED' && currentStatus !== 'PENDING') {
+    // A real result already exists; do not overwrite it with a new request.
+    return { ok: false, code: 'not_ready' }
+  }
 
   const at = nowIso()
-  const checks = {
-    ...request.checks,
-    [authority]: makeAuthorityCheck(authority, result, at),
-  }
-  const required = getRequiredAuthorities(request.kind)
-  const allValid = required.every((item) => checks[item]?.status === 'VALID')
-  const hasFailure = required.some((item) => {
-    const status = checks[item]?.status
-    return status !== undefined && status !== 'PENDING' && status !== 'VALID'
-  })
-  const status: VerificationStatus = allValid
-    ? 'VERIFICATION_SUCCESSFUL'
-    : hasFailure
-      ? 'VERIFICATION_FAILED'
-      : 'PENDING_EXTERNAL_VERIFICATION'
-  const nextRequest: VerificationRequest = {
-    ...request,
-    checks,
-    status,
-    updatedAt: at,
-    history: [
-      ...request.history,
-      makeEvent(
-        'EXTERNAL_REQUEST_SENT',
-        'AERA Demo Verification',
-        at,
-        `A simulated ${authorityLabels[authority].en} check was requested.`,
-        `تم طلب فحص محاكاة من ${authorityLabels[authority].ar}.`,
-      ),
-      makeEvent(
-        'EXTERNAL_RESPONSE_RECEIVED',
-        'AERA Demo Verification',
-        at,
-        `The simulated result is ${result.status}.`,
-        'تم استلام نتيجة الفحص المحاكاة.',
-      ),
-    ],
-  }
-  saveRequest(nextRequest)
-  return { ok: true, code: 'ok', request: nextRequest }
+  const check = requestAuthorityCheck(request, authority, at)
+  if (!check) return { ok: false, code: 'wrong_authority' }
+
+  const { error: checkError } = await supabase
+    .from('verification_checks')
+    .upsert(
+      {
+        verification_request_id: requestId,
+        authority,
+        status: 'PENDING',
+        requested_at: at,
+        responded_at: null,
+        message: check.message,
+      },
+      { onConflict: 'verification_request_id,authority' },
+    )
+  if (checkError) return { ok: false, code: 'save_failed' }
+
+  const { error: statusError } = await supabase
+    .from('verification_requests')
+    .update({ status: 'PENDING_EXTERNAL_VERIFICATION' })
+    .eq('id', requestId)
+  if (statusError) return { ok: false, code: 'save_failed' }
+
+  await insertEvent(
+    requestId,
+    'EXTERNAL_REQUEST_SENT',
+    'AERA verification',
+    `A ${authorityLabels[authority].en} check was requested. No registry integration is connected yet, so the check is pending with no result.`,
+    `تم طلب فحص من ${authorityLabels[authority].ar}. لا يوجد ربط فعلي بالسجل بعد، لذا الفحص قيد الانتظار دون نتيجة.`,
+  )
+
+  const saved = await fetchRequest(requestId).catch(() => null)
+  if (!saved) return { ok: false, code: 'save_failed' }
+  return { ok: true, code: 'ok', request: saved }
 }
 
-export function decideVerificationRequest(
+/* ----------------------------------------------------------------- decide */
+
+export async function decideVerificationRequest(
   requestId: string,
   decision: 'approve' | 'reject' | 'request_resubmission',
   reviewer: string,
   reason: string,
-): VerificationActionResult {
-  const request = getVerificationRequests().find((item) => item.id === requestId)
+): Promise<VerificationActionResult> {
+  let request: VerificationRequest | null
+  try {
+    request = await fetchRequest(requestId)
+  } catch {
+    return { ok: false, code: 'save_failed' }
+  }
   if (!request) return { ok: false, code: 'not_found' }
   if (
-    decision !== 'approve' &&
-    (request.status === 'APPROVED' ||
-      request.status === 'REJECTED' ||
-      request.status === 'REQUIRES_RESUBMISSION' ||
-      request.status === 'EXPIRED')
+    request.status === 'APPROVED' ||
+    request.status === 'REJECTED' ||
+    request.status === 'REQUIRES_RESUBMISSION' ||
+    request.status === 'EXPIRED'
   ) {
-    return { ok: false, code: 'not_ready' }
-  }
-  if (
-    decision !== 'approve' &&
-    decision !== 'reject' &&
-    decision !== 'request_resubmission'
-  ) {
-    return { ok: false, code: 'not_ready' }
+    return {
+      ok: false,
+      code: decision === 'approve' && request.status === 'APPROVED'
+        ? 'already_approved'
+        : 'not_ready',
+    }
   }
   if (
     (decision === 'reject' || decision === 'request_resubmission') &&
@@ -459,15 +753,14 @@ export function decideVerificationRequest(
     return { ok: false, code: 'reason_required' }
   }
   if (decision === 'approve') {
-    if (request.status === 'APPROVED') return { ok: false, code: 'already_approved' }
-    if (
-      request.status !== 'VERIFICATION_SUCCESSFUL' ||
-      !hasRequiredDocuments(request) ||
-      !hasSuccessfulAuthorityChecks(request)
-    ) {
+    // Human review decision: required documents must be present and no
+    // required authority check may carry a real failure result. Pending /
+    // not-requested checks (no registry integration yet) do not block it.
+    if (!hasRequiredDocuments(request) || hasFailedAuthorityChecks(request)) {
       return { ok: false, code: 'not_ready' }
     }
   }
+
   const at = nowIso()
   const status: VerificationStatus =
     decision === 'approve'
@@ -481,32 +774,36 @@ export function decideVerificationRequest(
       : decision === 'reject'
         ? 'REJECTED'
         : 'RESUBMISSION_REQUESTED'
-  const nextRequest: VerificationRequest = {
-    ...request,
-    status,
-    updatedAt: at,
+
+  const { error } = await supabase
+    .from('verification_requests')
+    .update({
+      status,
+      reviewer,
+      reviewed_at: at,
+      rejection_reason: decision === 'approve' ? null : reason.trim(),
+    })
+    .eq('id', requestId)
+  if (error) return { ok: false, code: 'save_failed' }
+
+  await insertEvent(
+    requestId,
+    action,
     reviewer,
-    reviewedAt: at,
-    rejectionReason: decision === 'approve' ? null : reason.trim(),
-    history: [
-      ...request.history,
-      makeEvent(
-        action,
-        reviewer,
-        at,
-        decision === 'approve'
-          ? 'Verification approved.'
-          : decision === 'reject'
-            ? `Verification rejected: ${reason.trim()}`
-            : `Please resubmit the required documents: ${reason.trim()}`,
-        decision === 'approve'
-          ? 'تمت الموافقة على التحقق.'
-          : decision === 'reject'
-            ? `تم رفض التحقق: ${reason.trim()}`
-            : `يرجى إعادة تقديم المستندات المطلوبة: ${reason.trim()}`,
-      ),
-    ],
-  }
-  saveRequest(nextRequest)
-  return { ok: true, code: 'ok', request: nextRequest }
+    decision === 'approve'
+      ? 'Verification approved after document review.'
+      : decision === 'reject'
+        ? `Verification rejected: ${reason.trim()}`
+        : `Please resubmit the required documents: ${reason.trim()}`,
+    decision === 'approve'
+      ? 'تمت الموافقة على التحقق بعد مراجعة المستندات.'
+      : decision === 'reject'
+        ? `تم رفض التحقق: ${reason.trim()}`
+        : `يرجى إعادة تقديم المستندات المطلوبة: ${reason.trim()}`,
+  )
+
+  const saved = await fetchRequest(requestId).catch(() => null)
+  if (!saved) return { ok: false, code: 'save_failed' }
+  await syncIdentityRecord(saved)
+  return { ok: true, code: 'ok', request: saved }
 }

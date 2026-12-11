@@ -17,6 +17,8 @@ import type {
   LocalizedText,
   RecommendationInput,
   ReviewActionInput,
+  StatementInput,
+  StatementReplyInput,
 } from '@/features/disputes/types/dispute.types'
 
 export function DisputeProvider({ children }: { children: ReactNode }) {
@@ -100,6 +102,22 @@ export function DisputeProvider({ children }: { children: ReactNode }) {
     [mergeCase],
   )
 
+  const addStatement = useCallback(
+    async (id: string, input: StatementInput) => {
+      const next = await disputeService.addStatement(id, input)
+      return mergeCase(next)
+    },
+    [mergeCase],
+  )
+
+  const addStatementReply = useCallback(
+    async (id: string, input: StatementReplyInput) => {
+      const next = await disputeService.addStatementReply(id, input)
+      return mergeCase(next)
+    },
+    [mergeCase],
+  )
+
   const stats = useMemo(() => computeStats(disputes), [disputes])
 
   const value = useMemo<DisputeContextValue>(
@@ -113,6 +131,8 @@ export function DisputeProvider({ children }: { children: ReactNode }) {
       addNote,
       requestAction,
       saveRecommendation,
+      addStatement,
+      addStatementReply,
     }),
     [
       disputes,
@@ -124,6 +144,8 @@ export function DisputeProvider({ children }: { children: ReactNode }) {
       addNote,
       requestAction,
       saveRecommendation,
+      addStatement,
+      addStatementReply,
     ],
   )
 

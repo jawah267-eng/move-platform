@@ -12,7 +12,8 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '../mockData'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { fmtDate, money } from '../format'
 import { rt as copy } from '../strings'
 
@@ -36,6 +37,8 @@ export default function InsurancePage() {
   const { carId } = useParams<{ carId: string }>()
   const [searchParams] = useSearchParams()
 
+  const { getCar, carsLoading, carsError } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId ?? '')
   const city = searchParams.get('city') || copy.home.cityValue
   const from = searchParams.get('from') || ''
@@ -46,6 +49,9 @@ export default function InsurancePage() {
     new Date(`${to}T00:00:00`).getTime() >
       new Date(`${from}T00:00:00`).getTime()
 
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10 sm:py-14">

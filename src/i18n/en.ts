@@ -363,7 +363,7 @@ export const en = {
       submitting: 'Signing in…',
       newHere: 'New to AERA?',
       create: 'Create an account',
-      preview: 'Preview access · use one of the demo accounts',
+      preview: 'Secure sign-in · your rentals, kept in one place',
       help: 'Need help?',
       quote: 'The best drives begin before the car arrives.',
       attribution: 'AERA — The premise',
@@ -403,7 +403,10 @@ export const en = {
       submitting: 'Creating your account…',
       haveAccount: 'Already have an account?',
       signIn: 'Sign in',
-      preview: 'Preview access · your account stays in this browser',
+      preview: 'One account · rent, or list your office’s cars',
+      confirmEmailTitle: 'Confirm your email to continue.',
+      confirmEmailBody:
+        'We sent a confirmation link to {email}. Open it, then sign in to finish setting up your account.',
       quote: 'Every detail, considered before you arrive.',
       attribution: 'AERA — The experience',
       toastTitle: 'Welcome to AERA, {name}.',
@@ -421,6 +424,12 @@ export const en = {
         'We couldn’t sign you in. Please check your details and try again.',
       emailTaken:
         'This email is already registered.',
+      emailNotConfirmed:
+        'Please confirm your email first — open the link we sent you, then sign in.',
+      weakPassword:
+        'That password is too weak. Choose a longer one and try again.',
+      rateLimited:
+        'Too many attempts. Please wait a little, then try again.',
     },
     validation: {
       required: 'This field is required.',
@@ -443,7 +452,7 @@ export const en = {
     terms: {
       title: 'AERA terms',
       intro:
-        'These notes describe the public preview of AERA. A full rental agreement is issued separately for every booking and takes precedence over this summary.',
+        'These notes summarise AERA. A full rental agreement is issued separately for every booking and takes precedence over this summary.',
       journeysTitle: 'Rentals',
       journeysBody:
         'AERA arranges self-drive car rentals in the places shown on this site. Vehicle availability, mileage, and collection details are confirmed in your rental agreement.',
@@ -452,7 +461,7 @@ export const en = {
         'Rates are fixed before pick-up and include the car, comprehensive insurance, 300 km a day, charging, and a second driver. Changes made more than 24 hours before pick-up are free.',
       accountTitle: 'Your account',
       accountBody:
-        'This preview stores a demonstration session in your browser only. It is not connected to a production account system and can be cleared at any time by signing out.',
+        'Your account is stored securely with AERA. Signing out ends the session on this device.',
       privacyTitle: 'Privacy',
       privacyBody:
         'We collect only what is needed to arrange and operate a rental. Your details are never sold, and you can ask us to remove them at hello@aera.travel.',
@@ -464,14 +473,14 @@ export const en = {
     sectionLabel: 'Terms & privacy',
     title: 'Terms & privacy.',
     intro:
-      'A clear summary of how the AERA preview works, how rentals are agreed, and how your details are handled. Last updated December 2026.',
+      'A clear summary of how AERA works, how rentals are agreed, and how your details are handled. Last updated December 2026.',
     sections: [
       {
         id: 'using-aera',
         title: 'Using AERA',
         paragraphs: [
-          'AERA is a private car-rental platform. This public preview introduces the service, the fleet, and the way rentals are agreed. It does not yet provide live reservations or payment.',
-          'By creating a preview account, you agree to use the platform lawfully and to provide accurate details. You are responsible for keeping your sign-in details private.',
+          'AERA is a private car-rental platform. This site introduces the service and the fleet, and lets you request a rental; payment is settled with the rental office.',
+          'By creating an account, you agree to use the platform lawfully and to provide accurate details. You are responsible for keeping your sign-in details private.',
         ],
       },
       {
@@ -494,8 +503,8 @@ export const en = {
         id: 'accounts',
         title: 'Accounts',
         paragraphs: [
-          'This preview stores a demonstration session in your browser only. It is not connected to a production account system, and signing out removes the stored session from your device.',
-          'When the full platform launches, accounts will be migrated by invitation. We will ask for your consent before any additional data is collected.',
+          'Your account is stored securely with AERA, and signing out removes the stored session from your device.',
+          'We will ask for your consent before any additional data is collected.',
         ],
       },
       {
@@ -531,7 +540,7 @@ export const en = {
       register: 'Case register',
       backToSite: 'Back to site',
       signOut: 'Sign out',
-      mockNotice: 'Preview data · changes are stored in this browser only',
+      mockNotice: 'Live data · connected to the AERA database',
       skip: 'Skip to dispute content',
     },
     common: {
@@ -681,13 +690,13 @@ export const en = {
       clear: 'Clear filters',
       pageOf: 'Page {page} of {pages}',
       errorTitle: 'The register could not be loaded.',
-      errorBody: 'The preview data is unavailable in this browser. Try again.',
+      errorBody: 'The case data could not be loaded. Check your connection and try again.',
     },
     details: {
       label: 'Case file',
       notFoundTitle: 'This case is not in the register.',
       notFoundBody:
-        'The dispute ID may be wrong, or the case may have been removed from this preview. Return to the register to continue.',
+        'The dispute ID may be wrong, or you may not have access to this case. Return to the register to continue.',
       overviewLabel: '01 — Overview',
       overviewTitle: 'What was reported.',
       issueLabel: 'Issue reported',
@@ -785,7 +794,7 @@ export const en = {
       internal: 'Internal',
       loading: 'Loading the case file…',
       errorTitle: 'The case file could not be loaded.',
-      errorBody: 'The preview data is unavailable in this browser. Try again.',
+      errorBody: 'The case data could not be loaded. Check your connection and try again.',
       statusLabel: 'Case status',
     },
     actions: {
@@ -884,17 +893,17 @@ export const en = {
       viewDetails: 'View details',
       rentNow: 'Rent now',
       viewContract: 'View agreement',
-      resetDemo: 'Reset demo data',
-      resetDone: 'Demo data reset.',
-      resetDoneBody: 'Every section is back to its original mock records.',
-      simulatedNote: 'Simulated data · changes are saved in this browser only.',
+      resetDemo: 'Refresh data',
+      resetDone: 'Data refreshed.',
+      resetDoneBody: 'Every section now shows the latest records.',
+      simulatedNote: 'Live data · changes are saved to the AERA database.',
       currency: '$',
       required: 'Required',
       optional: 'Optional',
       none: 'None',
       search: 'Search',
       clear: 'Clear',
-      demoDataNotice: 'Demo fleet · live availability',
+      demoDataNotice: 'Live fleet · real availability',
       notFound: 'Not found',
       viewAll: 'View all',
       perDayShort: '/day',
@@ -1029,7 +1038,7 @@ export const en = {
       totalLabel: 'Due at pick-up',
       depositNote: 'The deposit is returned after the return inspection.',
       agreementNote:
-        'Submitting creates a booking request and a draft agreement. Nothing is charged in this demo.',
+        'Submitting creates a booking request and a draft agreement. Nothing is charged until the office confirms.',
       submit: 'Create booking & agreement',
       submitting: 'Creating your agreement…',
       blockedTitle: 'Before you can rent',
@@ -1087,7 +1096,7 @@ export const en = {
       noApprovals: 'No approvals recorded yet.',
       approvedBy: '{name} · {party}',
       simulatedNote:
-        'Approvals in this demo are simulated and recorded with the signer and timestamp. They are not legally binding.',
+        'Approvals are recorded with the signer and timestamp. The signed agreement at pick-up remains the binding document.',
       historyTitle: 'Version history',
       versionEntry: 'Version {version} · {date}',
       renterApprovalTitle: 'Your approval is required',
@@ -1172,7 +1181,7 @@ export const en = {
         expiresAt: 'Valid until',
         documentsTitle: 'Your documents',
         documentsBody:
-          'Add one file for each requirement. In this demo, file contents stay in memory and are not saved to local storage.',
+          'Add one file for each requirement. Files are uploaded securely with your request, and only the AERA review desk can view them.',
         documentNames: {
           national_id: 'National ID',
           driving_licence: 'Driving licence',
@@ -1193,7 +1202,7 @@ export const en = {
         lockedBody:
           'Verified identities cannot be re-uploaded from this page. Contact support if your details have changed.',
         privacyNote:
-          'Only the AERA review desk can see that documents were submitted. Offices never receive your files.',
+          'Your files are stored privately and only the AERA review desk can view them. Offices never receive your files.',
         verifiedOn: 'Verified on {date}',
         fileLabel: '{name} · added {date}',
         contactSupport: 'Contact support',
@@ -1213,10 +1222,12 @@ export const en = {
           chooseFile: 'Upload document',
           fileHint: 'PDF, JPG, PNG, or WEBP · maximum 10 MB',
           demoHint:
-            'Simulation only. Example records: Syrian ID SYR-TEST-VALID-001; foreign passport PASS-TEST-VALID-001 and licence LIC-TEST-VALID-001. Use the matching fictional names and dates shown in the demo data.',
+            'Enter the details exactly as printed on your documents. Authority checks are requested from the verification desk; there is no automatic registry lookup yet.',
           unsupportedFile: 'Choose a PDF or image file.',
           fileTooLarge: 'Each file must be 10 MB or smaller.',
           requiredFields: 'Complete every required field and upload the required documents.',
+          uploadFailed:
+            'Your documents could not be uploaded. Check your connection and submit again.',
         },
       },
     },
@@ -1255,7 +1266,7 @@ export const en = {
       verificationSystem: {
         title: 'Verification desk',
         subtitle:
-          'Review fictional office, vehicle, and tenant records. Authority checks are simulated and do not contact government or insurance systems.',
+          'Review office, vehicle, and tenant verification requests. Authority checks are recorded as requests; no government or insurance system is contacted automatically yet.',
         total: 'All requests',
         awaiting: 'Awaiting review',
         approved: 'Approved',
@@ -1329,9 +1340,9 @@ export const en = {
           passport: 'Passport',
           driving_license: 'Driving licence',
         },
-        noPreview: 'Preview unavailable after reload. The file contents are not stored.',
+        noPreview: 'No file stored for this document yet.',
         openPreview: 'Preview',
-        runCheck: 'Run simulated check',
+        runCheck: 'Request authority check',
         approve: 'Approve request',
         reject: 'Reject',
         requestResubmission: 'Request resubmission',
@@ -1339,7 +1350,7 @@ export const en = {
         reasonPlaceholder: 'Explain what must be corrected or why this is rejected…',
         reasonRequired: 'Enter a reason before continuing.',
         notReady: 'Required documents and successful authority checks are needed before approval.',
-        demoBadge: 'Simulated data',
+        demoBadge: 'Live records',
         history: 'Request history',
         checkResults: 'Authority checks',
         applicant: 'Applicant',
@@ -1550,7 +1561,7 @@ export const en = {
           disputeNotifications: 'Dispute notifications',
           disputeNotificationsDescription: 'Get notified when a new dispute is filed',
           save: 'Save changes',
-          saved: 'Changes saved successfully (demo).',
+          saved: 'Changes saved successfully.',
         },
       },
     },
@@ -1580,10 +1591,10 @@ export const en = {
   },
   scenario: {
     common: {
-      demoTag: 'Scripted demo',
+      demoTag: 'Live case',
       units: 'units',
       simulated:
-        'Demo case · data is saved in this browser only. Amounts are synthetic accounting units, not currency.',
+        'Live case · loaded from the AERA database. Amounts follow the booking record.',
       reset: 'Reset case',
       resetDone: 'Case reset',
       resetBody: 'The dispute is back to its initial documented state.',
@@ -1644,7 +1655,7 @@ export const en = {
       journeyStep2: 'Compared the Kia Cerato',
       journeyStep3: 'Reviewed terms and booked',
       selected: 'The car I chose',
-      viewDemo: 'Open the demo case for this car',
+      viewDemo: 'Open the case for this car',
       cardTitle: 'My return is under human review',
       cardBody:
         'Only the disputed 120 units are frozen. The agreed 50 units are settled and 130 units are already back with me.',
@@ -1845,7 +1856,7 @@ export const en = {
       notePlaceholder: 'Explain what the photo comparison showed and why this outcome is fair…',
       confirm: 'Confirm human decision',
       confirming: 'Committing…',
-      hint: 'This is a simulated human review. No real money moves.',
+      hint: 'This records a real review decision on the case. Money moves only through the office settlement.',
       gateTitle: 'Waiting for the office reply',
       gateBody:
         'The renter has objected. The office must reply before the dispute desk can decide.',
@@ -1854,7 +1865,7 @@ export const en = {
         'Both parties see the same frozen amount and the same refund. The audit trail records who decided and when.',
       reviewer: 'Reviewer',
       decidedAt: 'Decided at',
-      resetHint: 'Reset the demo to run the other outcome.',
+      resetHint: 'Reload the case to see the latest state.',
       outcomeRejected: 'Claim rejected · full 120 released',
       outcomePartial: '80 accepted · 40 released',
       outcomeAccepted: 'Full claim accepted · nothing released',

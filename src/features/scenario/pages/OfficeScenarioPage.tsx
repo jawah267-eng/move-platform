@@ -1,7 +1,7 @@
 import { FileWarning, Snowflake } from 'lucide-react'
 import { useScenario } from '@/features/scenario/ScenarioContext'
 import { useScenarioFormat } from '@/features/scenario/components/format'
-import { CaseHero, ScenarioToolbar } from '@/features/scenario/components/ScenarioUI'
+import { CaseHero, ScenarioCaseState, ScenarioToolbar } from '@/features/scenario/components/ScenarioUI'
 import {
   ContractSection,
   HandoverSection,
@@ -20,6 +20,15 @@ export default function OfficeScenarioPage() {
   const f = useScenarioFormat()
   const { state } = useScenario()
   useDocumentTitle(t.scenario.office.title)
+
+  if (!state) {
+    return (
+      <ScenarioCaseState
+        backTo="/office"
+        backLabel={t.scenario.common.backOffice}
+      />
+    )
+  }
 
   return (
     <div>

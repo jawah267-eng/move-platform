@@ -7,8 +7,12 @@ import { useAuth } from '@/features/auth/AuthContext'
  * can return the visitor to exactly where they were heading.
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const location = useLocation()
+
+  // Wait for the persisted session to resolve instead of flashing a
+  // redirect to /login for a signed-in visitor.
+  if (loading) return null
 
   if (!user) {
     const redirect = `${location.pathname}${location.search}`

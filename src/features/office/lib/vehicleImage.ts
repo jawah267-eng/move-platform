@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import type { SmartImage } from '@/components/ui/SmartImage'
+import { placeholderImage } from '@/features/office/lib/placeholders'
 import type { OfficeVehicle } from '@/features/office/types/office.types'
 import type { Lang } from '@/i18n/context'
 
@@ -11,8 +12,9 @@ export function imageAsset(src: string, alt: string): VehicleImageAsset {
 }
 
 export function vehicleImageAsset(vehicle: OfficeVehicle, lang: Lang): VehicleImageAsset {
-  return imageAsset(
-    vehicle.image,
-    `${vehicle.make} ${vehicle.model} — ${vehicle.colour[lang]}`,
-  )
+  const alt = `${vehicle.make} ${vehicle.model} — ${vehicle.colour[lang]}`
+  if (vehicle.image) return imageAsset(vehicle.image, alt)
+  // No photo stored yet: a labelled empty-state tile, not a stock photo.
+  const label = { en: `${vehicle.make} ${vehicle.model}`, ar: `${vehicle.make} ${vehicle.model}` }
+  return imageAsset(placeholderImage(`vehicle-${vehicle.id}`, label).src, alt)
 }

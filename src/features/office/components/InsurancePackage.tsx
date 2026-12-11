@@ -21,8 +21,8 @@ export function InsurancePackage({ insurance }: { insurance: OfficeInsurance }) 
       </p>
 
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ink/10 pt-5">
-        <ContractFact label={copy.provider} value={insurance.provider} />
-        <ContractFact label={copy.policyNumber} value={insurance.policyNumber} ltr />
+        <ContractFact label={copy.provider} value={insurance.provider || t.carDetails.notProvided} />
+        <ContractFact label={copy.policyNumber} value={insurance.policyNumber || t.carDetails.notProvided} ltr />
         <ContractFact label={copy.coverage} value={copy.coverageTypes[insurance.coverage]} />
         <ContractFact label={copy.excess} value={formatCurrency(insurance.excess, lang)} ltr />
         <div className="col-span-2">

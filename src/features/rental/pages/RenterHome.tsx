@@ -15,10 +15,9 @@ import { StatusBadge } from '@/features/rental/components/StatusBadge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { nextAction } from '@/features/rental/flow'
 import { fmtDate, fmtDateTime, fmtToday, money, remaining } from '../format'
-import { cars, getCar, renter } from '@/features/rental/mockData'
 import { useRental } from '@/features/rental/RentalContext'
 import { rt } from '../strings'
-import { assets, type ImageAsset } from '@/lib/images'
+import { assets } from '@/lib/images'
 
 const inputClass =
   'mt-2 w-full min-w-0 rounded-xl border border-stone bg-linen px-4 py-3.5 text-sm text-ink outline-none transition-colors placeholder:text-olive/70 hover:border-olive/70 focus:border-forest focus:ring-2 focus:ring-sage/15'
@@ -26,13 +25,13 @@ const inputClass =
 const sectionTitle = 'display text-2xl text-ink sm:text-3xl'
 
 export default function RenterHome() {
-  const { bookings, activeBooking, disputeBooking } = useRental()
+  const { bookings, activeBooking, disputeBooking, cars, getCar, renter, carsLoading, bookingsLoading } = useRental()
   const navigate = useNavigate()
   const [from, setFrom] = useState('2026-12-14')
   const [to, setTo] = useState('2026-12-19')
 
   const activeCar = activeBooking ? getCar(activeBooking.carId) : undefined
-  const activeCarImage: ImageAsset | undefined = activeCar ? assets[activeCar.image] : undefined
+  const activeCarImage = activeCar?.imageUrl ?? (activeCar ? assets.hero.src : undefined)
   const action = activeBooking ? nextAction(activeBooking) : null
   const recent = [...bookings]
     .sort((a, b) => b.startAt.localeCompare(a.startAt))
@@ -68,7 +67,7 @@ export default function RenterHome() {
               {fmtToday()}
             </p>
             <h1 className="display max-w-2xl text-4xl leading-tight sm:text-5xl lg:text-6xl">
-              {rt.home.hello}، {renter.name}
+              {rt.home.hello}{renter ? `، ${renter.name}` : ''}
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-ivory/85 sm:text-base">
               {rt.home.intro}
@@ -77,6 +76,10 @@ export default function RenterHome() {
           <div className="pointer-events-none absolute bottom-0 end-0 h-px w-2/3 bg-gradient-to-l from-copper/80 to-transparent" />
         </section>
       </Reveal>
+
+      {(carsLoading || bookingsLoading) && (
+        <p role="status" className="text-sm text-olive">{rt.common.loading}</p>
+      )}
 
       {/* Dispute notice */}
       {disputeBooking && (
@@ -156,14 +159,14 @@ export default function RenterHome() {
                 {activeCarImage && (
                   <div className="relative min-h-[210px] overflow-hidden bg-sand lg:min-h-full">
                     <img
-                      src={activeCarImage.src}
-                      srcSet={activeCarImage.srcSet}
+                      src={activeCarImage}
+                      srcSet={activeCar.imageUrl ? undefined : assets.hero.srcSet}
                       sizes="(min-width: 1024px) 32vw, 100vw"
-                      alt={activeCarImage.alt || activeCar.name}
-                      width={activeCarImage.width}
-                      height={activeCarImage.height}
+                      alt={activeCar.name}
+                      width={assets.hero.width}
+                      height={assets.hero.height}
                       className="absolute inset-0 h-full w-full object-cover"
-                      style={{ objectPosition: activeCarImage.focalPoint }}
+                      style={{ objectPosition: assets.hero.focalPoint }}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent" />
                     <div className="absolute bottom-4 end-4 rounded-full border border-ivory/40 bg-forest/75 px-3 py-1.5 text-xs text-ivory backdrop-blur-sm">
@@ -269,7 +272,7 @@ export default function RenterHome() {
               <ul className="divide-y divide-stone/70">
                 {recent.map((booking) => {
                   const car = getCar(booking.carId)
-                  const image: ImageAsset | undefined = car ? assets[car.image] : undefined
+                  const image = car ? (car.imageUrl ?? assets.hero.src) : undefined
 
                   return (
                     <li key={booking.id}>
@@ -279,13 +282,13 @@ export default function RenterHome() {
                       >
                         {image ? (
                           <img
-                            src={image.src}
-                            alt={image.alt || car?.name || ''}
-                            width={image.width}
-                            height={image.height}
+                            src={image}
+                            alt={car?.name || ''}
+                            width={assets.hero.width}
+                            height={assets.hero.height}
                             loading="lazy"
                             className="size-[76px] shrink-0 rounded-xl bg-sand object-cover sm:size-[88px]"
-                            style={{ objectPosition: image.focalPoint }}
+                            style={{ objectPosition: assets.hero.focalPoint }}
                           />
                         ) : (
                           <span className="flex size-[76px] shrink-0 items-center justify-center rounded-xl bg-sand text-sage sm:size-[88px]">
@@ -333,7 +336,7 @@ export default function RenterHome() {
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {cars.slice(0, 3).map((car) => {
-                const image: ImageAsset = assets[car.image]
+                const image = car.imageUrl ?? assets.hero.src
 
                 return (
                   <Link
@@ -343,15 +346,15 @@ export default function RenterHome() {
                   >
                     <div className="relative overflow-hidden bg-sand">
                       <img
-                        src={image.src}
-                        srcSet={image.srcSet}
+                        src={image}
+                        srcSet={car.imageUrl ? undefined : assets.hero.srcSet}
                         sizes="(min-width: 1280px) 25vw, (min-width: 640px) 45vw, 100vw"
-                        alt={image.alt || car.name}
-                        width={image.width}
-                        height={image.height}
+                        alt={car.name}
+                        width={assets.hero.width}
+                        height={assets.hero.height}
                         loading="lazy"
                         className="aspect-[5/3] w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.04]"
-                        style={{ objectPosition: image.focalPoint }}
+                        style={{ objectPosition: assets.hero.focalPoint }}
                       />
                       {car.insuranceIncluded && (
                         <span className="absolute start-3 top-3 inline-flex items-center gap-1 rounded-full border border-ivory/70 bg-ivory/90 px-2.5 py-1 text-[0.68rem] font-medium text-sage backdrop-blur-sm">

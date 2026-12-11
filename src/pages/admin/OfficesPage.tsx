@@ -1,28 +1,33 @@
-
-import { officesData } from "../../data/adminData";
 import { useState } from "react";
 import { useCopy, useI18n } from "@/i18n/context";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { usePlatform } from "@/features/platform/PlatformContext";
+import { PlatformStatus } from "@/features/platform/components/PlatformStatus";
+import { setOfficeStatus } from "@/features/platform/platformService";
+
+type OfficeStatus = "pending" | "active" | "disabled";
 
 export default function OfficesPage() {
   const t = useCopy().platform.admin.management.offices;
   const { lang } = useI18n();
   useDocumentTitle(t.title);
-  const [offices, setOffices] = useState(officesData);
+  const { data } = usePlatform();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [error, setError] = useState("");
 
-  const toggleOfficeStatus = (officeId: number) => {
-    setOffices((currentOffices) =>
-      currentOffices.map((office) =>
-        office.id === officeId
-          ? {
-              ...office,
-              status: office.status === "active" ? "disabled" : "active",
-            }
-          : office,
-      ),
-    );
+  const offices = data.offices.map((office) => ({
+    ...office,
+    status: (office.status ?? (office.active ? "active" : "pending")) as OfficeStatus,
+  }));
+
+  const toggleOfficeStatus = async (officeId: string, status: OfficeStatus) => {
+    setError("");
+    try {
+      await setOfficeStatus(officeId, status === "active" ? "disabled" : "active");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
 
   const filteredOffices = offices.filter((office) => {
@@ -50,6 +55,13 @@ export default function OfficesPage() {
           {t.subtitle}
         </p>
       </div>
+
+      <PlatformStatus />
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
 
       <input
         type="text"
@@ -131,7 +143,7 @@ export default function OfficesPage() {
               </p>
 
               <button
-                onClick={() => toggleOfficeStatus(office.id)}
+                onClick={() => void toggleOfficeStatus(office.id, office.status)}
                 className={`mt-3 rounded-lg px-4 py-2 text-sm font-medium ${
                   office.status === "active"
                     ? "bg-clay text-white"

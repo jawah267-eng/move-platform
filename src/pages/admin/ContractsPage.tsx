@@ -1,14 +1,67 @@
-import { contractsData } from "../../data/adminData";
 import { useState } from "react";
 import { FileText, Search, Eye } from "lucide-react";
+import { usePlatform } from "@/features/platform/PlatformContext";
+import { PlatformStatus } from "@/features/platform/components/PlatformStatus";
+import { updateContractStatus } from "@/features/platform/platformService";
+import type { ContractStatus } from "@/features/platform/types";
+
+type AdminContract = {
+  id: string;
+  contractNumber: string;
+  bookingId: string;
+  tenant: string;
+  office: string;
+  car: string;
+  insurance: string;
+  totalPrice: number;
+  status: string;
+  startDate: string;
+  endDate: string;
+  terms: string;
+};
+
+const toAdminStatus = (status: ContractStatus): string =>
+  status === "ACTIVE"
+    ? "active"
+    : status === "COMPLETED"
+      ? "completed"
+      : status === "CANCELLED" || status === "EXPIRED"
+        ? "cancelled"
+        : "pending";
+
+const toContractStatus = (status: string): ContractStatus =>
+  status === "active"
+    ? "ACTIVE"
+    : status === "completed"
+      ? "COMPLETED"
+      : status === "cancelled"
+        ? "CANCELLED"
+        : "PENDING_REVIEW";
 
 export default function ContractsPage() {
-  const [contracts, setContracts] = useState(contractsData);
+  const { data } = usePlatform();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [selectedContract, setSelectedContract] = useState<
-    (typeof contractsData)[number] | null
-  >(null);
+  const [selectedContract, setSelectedContract] = useState<AdminContract | null>(null);
+  const [error, setError] = useState("");
+
+  const contracts: AdminContract[] = data.contracts.map((contract) => {
+    const car = data.cars.find((item) => item.id === contract.carId);
+    return {
+      id: contract.id,
+      contractNumber: contract.number,
+      bookingId: contract.bookingId,
+      tenant: contract.snapshot.renter.name,
+      office: contract.snapshot.office.name.ar || contract.snapshot.office.name.en,
+      car: `${contract.snapshot.car.make} ${contract.snapshot.car.model}`,
+      insurance: car?.insurancePlan.ar || car?.insurancePlan.en || "—",
+      totalPrice: contract.snapshot.price.total,
+      status: toAdminStatus(contract.status),
+      startDate: contract.snapshot.dates.startAt.slice(0, 10),
+      endDate: contract.snapshot.dates.endAt.slice(0, 10),
+      terms: contract.snapshot.terms.map((term) => term.ar || term.en).join(" "),
+    };
+  });
 
   const totalContracts = contracts.length;
 
@@ -36,17 +89,13 @@ export default function ContractsPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const updateContractStatus = (
-    contractId: number,
-    newStatus: string
-  ) => {
-    setContracts((currentContracts) =>
-      currentContracts.map((item) =>
-        item.id === contractId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
+  const changeContractStatus = async (contractId: string, newStatus: string) => {
+    setError("");
+    try {
+      await updateContractStatus(contractId, toContractStatus(newStatus));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
 
   const getStatusLabel = (status: string) => {
@@ -89,6 +138,13 @@ export default function ContractsPage() {
           متابعة عقود تأجير السيارات وحالاتها
         </p>
       </div>
+
+      <PlatformStatus />
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -201,7 +257,7 @@ export default function ContractsPage() {
                       <select
                         value={item.status}
                         onChange={(e) =>
-                          updateContractStatus(item.id, e.target.value)
+                          void changeContractStatus(item.id, e.target.value)
                         }
                         className="rounded-lg border border-stone bg-white p-2 text-xs outline-none"
                       >

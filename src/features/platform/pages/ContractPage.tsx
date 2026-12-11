@@ -20,6 +20,7 @@ import {
   usePlatformFormatters,
 } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { amendContract, approveContract } from '@/features/platform/platformService'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useI18n } from '@/i18n/context'
@@ -27,7 +28,7 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export default function ContractPage() {
   const { contractId } = useParams<{ contractId: string }>()
-  const { data } = usePlatform()
+  const { data, loading } = usePlatform()
   const { user } = useAuth()
   const { copy: t, lang } = useI18n()
   const { date, dateTime } = usePlatformFormatters()
@@ -40,6 +41,14 @@ export default function ContractPage() {
 
   const contract = data.contracts.find((item) => item.id === contractId)
   useDocumentTitle(contract ? `${contract.number}` : t.platform.contracts.notFoundTitle)
+
+  if (!contract && loading) {
+    return (
+      <div className="container-page pb-24 pt-40">
+        <PlatformStatus />
+      </div>
+    )
+  }
 
   if (!contract) {
     return (
@@ -102,13 +111,18 @@ export default function ContractPage() {
     EXPIRED: t.platform.contracts.expiredNote,
   }
 
-  const handleApprove = (party: 'renter' | 'office') => {
+  const handleApprove = async (party: 'renter' | 'office') => {
     setBusy(true)
     setError('')
-    const result = approveContract(contract.id, party, { id: user.id, name: user.name }, approvalNote)
+    const result = await approveContract(contract.id, party, { id: user.id, name: user.name }, approvalNote)
     setBusy(false)
     if (!result.ok) {
-      setError(result.code === 'wrong_status' ? t.platform.contracts.wrongStatus : t.platform.contracts.wrongParty)
+      setError(
+        result.message ??
+          (result.code === 'wrong_status'
+            ? t.platform.contracts.wrongStatus
+            : t.platform.contracts.wrongParty),
+      )
       return
     }
     setApprovalNote('')
@@ -118,18 +132,18 @@ export default function ContractPage() {
     })
   }
 
-  const handleAmend = () => {
+  const handleAmend = async () => {
     if (!amendReason.trim()) return
     setBusy(true)
     setError('')
-    const result = amendContract(
+    const result = await amendContract(
       contract.id,
       { en: amendReason.trim(), ar: amendReason.trim() },
       { id: user.id, name: user.name },
     )
     setBusy(false)
     if (!result.ok) {
-      setError(t.platform.contracts.wrongStatus)
+      setError(result.message ?? t.platform.contracts.wrongStatus)
       return
     }
     setAmendReason('')
@@ -384,7 +398,7 @@ export default function ContractPage() {
                   type="button"
                   size="lg"
                   disabled={busy}
-                  onClick={() => handleApprove(awaitingRenter ? 'renter' : 'office')}
+                  onClick={() => void handleApprove(awaitingRenter ? 'renter' : 'office')}
                   className="mt-4 w-full"
                 >
                   {busy ? t.platform.contracts.approving : t.platform.contracts.approve}
@@ -457,7 +471,7 @@ export default function ContractPage() {
                   type="button"
                   variant="outline"
                   disabled={busy || !amendReason.trim()}
-                  onClick={handleAmend}
+                  onClick={() => void handleAmend()}
                   className="mt-3 w-full"
                 >
                   {busy ? t.platform.contracts.amending : t.platform.contracts.amend}

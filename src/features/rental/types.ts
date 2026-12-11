@@ -1,5 +1,3 @@
-import type { AssetKey } from '@/lib/images'
-
 export type BookingStatus =
   | 'DRAFT'
   | 'CONTRACT_PENDING'
@@ -45,7 +43,18 @@ export type Car = {
   pricePerDay: number
   deposit: number
   office: string
-  image: AssetKey
+  /** Live photo URL from vehicles.image_url (null when the row has none). */
+  imageUrl: string | null
+  images: string[]
+  officeId: string
+  branchId: string | null
+  plate: string
+  currency: string
+  status: string
+  location: string
+  description: string
+  features: string[]
+  insurancePlanLabel: string
 
   // هل التأمين مذكور ضمن عرض السيارة؟
   insuranceIncluded: boolean
@@ -62,4 +71,45 @@ export type Booking = {
   rent: number
   deposit: number
   status: BookingStatus
+  officeId: string
+  currency: string
+  dailyRate: number
+  insuranceFee: number
+  totalDue: number
+  contractNumber: string | null
+  paymentMethod: string | null
+}
+
+export type RenterProfile = {
+  id: string
+  name: string
+  email: string
+  phone: string | null
+}
+
+export type InspectionReport = {
+  id: string
+  bookingId: string
+  kind: 'handover' | 'return'
+  inspectedAt: string
+  inspector: string
+  mileage: number
+  energyLevel: number
+  condition: string
+  notes: string
+  damages: {
+    id: string
+    area: string
+    severity: string
+    preExisting: boolean
+    note: string
+  }[]
+  images: {
+    id: string
+    src: string
+    alt: string
+    position: number
+    /** Path in the private inspection-photos bucket; null for seeded/hash-only rows. */
+    storagePath?: string | null
+  }[]
 }

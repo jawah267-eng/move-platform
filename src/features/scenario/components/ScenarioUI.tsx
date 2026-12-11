@@ -114,7 +114,7 @@ export function CaseHero({
             <div>
               <dt className="text-ivory/40">{t.scenario.common.caseId}</dt>
               <dd className="mt-1 font-medium" dir="ltr">
-                {state.id.replace('case_', 'CASE-').toUpperCase()}
+                {state.id}
               </dd>
             </div>
             <div>
@@ -254,7 +254,7 @@ export function ScenarioToolbar() {
       <button
         type="button"
         onClick={() => {
-          reset()
+          void reset()
           toast({
             title: t.scenario.common.resetDone,
             description: t.scenario.common.resetBody,
@@ -266,5 +266,63 @@ export function ScenarioToolbar() {
         {t.scenario.common.reset}
       </button>
     </div>
+  )
+}
+
+/**
+ * Shown while the live case loads, when loading fails, or when no dispute
+ * is visible to the signed-in user (anonymous / non-party under RLS).
+ */
+export function ScenarioCaseState({
+  backTo,
+  backLabel,
+}: {
+  backTo: string
+  backLabel: string
+}) {
+  const t = useCopy()
+  const { loading, error, reload } = useScenario()
+
+  return (
+    <section className="overflow-hidden rounded-[2rem] border border-ink/10 bg-linen p-6 sm:p-9">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-copper rtl:tracking-[0.02em]">
+        {t.scenario.common.demoTag}
+      </p>
+      <h1 className="mt-2 font-display text-[clamp(2rem,4vw,3.2rem)] leading-[0.98] tracking-[-0.02em] text-ink">
+        {loading
+          ? t.platform.common.loading
+          : error
+            ? t.platform.common.errorTitle
+            : t.scenario.common.notFound}
+      </h1>
+      <p className="mt-4 max-w-xl text-[13px] leading-7 text-ink/55">
+        {loading ? t.platform.common.loadingBody : t.platform.common.errorBody}
+      </p>
+      {loading ? (
+        <div aria-busy="true" className="mt-8 space-y-3">
+          <span className="block h-4 w-56 animate-pulse rounded bg-ink/[0.07]" />
+          <span className="block h-4 w-40 animate-pulse rounded bg-ink/[0.07]" />
+          <span className="block h-24 w-full max-w-xl animate-pulse rounded-2xl bg-ink/[0.07]" />
+        </div>
+      ) : (
+        <div className="mt-7 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void reload()}
+            className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-ivory px-4 py-2 text-[11px] font-medium text-ink/55 transition hover:border-ink/35 hover:text-ink"
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            {t.platform.common.retry}
+          </button>
+          <Link
+            to={backTo}
+            className="inline-flex items-center gap-2 text-[12px] text-ink/55 transition hover:text-ink"
+          >
+            <ArrowLeft className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
+            {backLabel}
+          </Link>
+        </div>
+      )}
+    </section>
   )
 }

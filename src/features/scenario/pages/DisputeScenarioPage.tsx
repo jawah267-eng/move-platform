@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { DecisionOutcome } from '@/features/scenario/types'
 import { useScenario } from '@/features/scenario/ScenarioContext'
-import { CaseHero, ScenarioToolbar } from '@/features/scenario/components/ScenarioUI'
+import { CaseHero, ScenarioCaseState, ScenarioToolbar } from '@/features/scenario/components/ScenarioUI'
 import {
   DecisionSection,
   EvidenceSection,
@@ -18,6 +18,15 @@ export default function DisputeScenarioPage() {
   const { state } = useScenario()
   const [preview, setPreview] = useState<DecisionOutcome | null>(null)
   useDocumentTitle(t.scenario.desk.title)
+
+  if (!state) {
+    return (
+      <ScenarioCaseState
+        backTo="/disputes"
+        backLabel={t.scenario.common.backDesk}
+      />
+    )
+  }
 
   return (
     <div>

@@ -22,7 +22,7 @@ export const officeEn = {
     verification: 'Verification',
     backToSite: 'Back to site',
     signOut: 'Sign out',
-    mockNotice: 'Preview data · Changes are saved in this browser only',
+    dataNotice: 'Live data · Changes are saved to your office account',
     skip: 'Skip to office content',
   },
   common: {
@@ -37,6 +37,9 @@ export const officeEn = {
     close: 'Close',
     back: 'Back',
     comingSoon: 'Coming soon.',
+    unlinkedTitle: 'This account is not linked to an office yet',
+    unlinkedBody:
+      'Your sign-in works, but no rental office is attached to it, so there is no fleet or bookings to show. Ask the platform admin to link your account to your office, then reload this page.',
   },
   status: {
     booking: {
@@ -61,6 +64,8 @@ export const officeEn = {
       sham_cash: 'Sham Cash',
       bank_transfer: 'Bank transfer',
       pay_at_office: 'Pay at office',
+      cash_on_pickup: 'Cash on pickup',
+      card: 'Card',
     },
     plan: {
       basic: 'Basic',
@@ -82,6 +87,7 @@ export const officeEn = {
     description_required: 'Describe the dispute before saving the draft.',
     office_verification_required: 'Complete office verification before handling rental operations.',
     vehicle_verification_required: 'This vehicle must pass registration and insurance checks first.',
+    office_not_linked: 'This account is not linked to an office yet.',
     unknown: 'The action could not be completed. Try again.',
   },
   validation: {
@@ -178,6 +184,14 @@ export const officeEn = {
     photo: {
       option: 'Photo {n}',
       current: 'Current photo',
+      url: 'Photo URL',
+      urlHint: 'Or paste a link to a photo of this car',
+      empty: 'No fleet photos yet. Upload a photo or paste a photo URL below.',
+      upload: 'Upload a photo',
+      uploading: 'Uploading…',
+      uploadError: 'The photo could not be uploaded. Try again.',
+      unsupported: 'Choose a JPEG, PNG or WebP image.',
+      tooLarge: 'That image is larger than 10 MB.',
     },
     form: {
       addTitle: 'Add car',
@@ -522,6 +536,19 @@ export const officeEn = {
         third_party: 'Third party',
       },
     },
+    approvals: {
+      label: 'Approvals',
+      title: 'Contract approvals',
+      empty: 'No approvals recorded yet.',
+      noContract: 'The contract record is created when the request is accepted.',
+      approve: 'Approve as office',
+      approving: 'Approving',
+      approvedToast: 'Contract approved',
+      party: {
+        office: 'Rental office',
+        renter: 'Renter',
+      },
+    },
   },
   inspection: {
     summary: {
@@ -579,11 +606,13 @@ export const officeEn = {
       major: 'Major',
     },
     photos: {
-      hint: 'Add a placeholder photo for each view. Real uploads will replace these later.',
-      groupLabel: 'Add a placeholder photo',
-      empty: 'No photos added yet.',
+      hint: 'Add a photo for each view you inspected. Photos are uploaded as evidence when you submit this report.',
+      groupLabel: 'Add an inspection photo',
+      empty: 'No photos added yet. Choose a view above to add one.',
       remove: 'Remove photo: {name}',
       count: '{n} photos added',
+      unsupported: 'Choose a JPEG, PNG or WebP image.',
+      tooLarge: 'That image is larger than 10 MB.',
       slots: {
         front: 'Front',
         rear: 'Rear',
@@ -776,7 +805,7 @@ export const officeEn = {
   verification: {
     title: 'Office & fleet verification',
     subtitle:
-      'Submit fictional office and vehicle records for simulated checks. No external authority or insurer is contacted.',
+      'Submit your office and vehicle records for review. Operations stay locked until each record is approved.',
     officeSection: 'Office registration',
     vehicleSection: 'Vehicle registration and insurance',
     officeName: 'Registered office name',
@@ -796,9 +825,10 @@ export const officeEn = {
     approved: 'Approved',
     locked: 'Vehicle operations remain unavailable until this record is approved.',
     demoHint:
-      'For this demo, office registry: CR-TEST-VALID-001. Example vehicle policy numbers use POL- followed by the vehicle ID.',
+      'Enter the details exactly as they appear on the registration and insurance documents, and attach each document.',
     required: 'Complete the required fields and attach each required document.',
     fileHint: 'PDF or image · maximum 10 MB',
+    viewDocument: 'View document',
   },
 }
 

@@ -7,15 +7,9 @@ export type AuthUser = {
   firstName: string
   lastName: string
   email: string
-}
-
-export type MockUser = {
-  id: string
-  name: string
-  email: string
-  phone: string
-  password: string
-  role: UserRole
+  /** Linked rental office for office accounts; null until an admin links one. */
+  officeId?: string | null
+  phone?: string | null
 }
 
 export type LoginValues = {

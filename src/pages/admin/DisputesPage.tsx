@@ -1,28 +1,117 @@
-
-import { useState } from "react";
-import { disputesData } from "../../data/adminData";
+import { useEffect, useState } from "react";
 import { useCopy, useI18n } from "@/i18n/context";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { formatDate } from "@/features/platform/components/pills";
+import { usePlatform } from "@/features/platform/PlatformContext";
+import {
+  fetchAdminDisputes,
+  updateDisputeStatus,
+  type AdminDispute,
+} from "@/features/platform/platformService";
+
+type AdminDisputeRow = {
+  id: string;
+  disputeNumber: string;
+  bookingId: string;
+  complainant: { en: string; ar: string };
+  respondent: { en: string; ar: string };
+  car: string;
+  reason: { en: string; ar: string };
+  description: { en: string; ar: string };
+  submittedAt: string;
+  priority: "low" | "medium" | "high";
+  status: string;
+};
+
+const toAdminStatus = (status: AdminDispute["status"]): string =>
+  status === "new"
+    ? "pending"
+    : status === "under_review" || status === "awaiting_evidence"
+      ? "processing"
+      : status;
+
+const toDisputeStatus = (status: string): AdminDispute["status"] =>
+  status === "pending"
+    ? "new"
+    : status === "processing"
+      ? "under_review"
+      : status === "resolved"
+        ? "resolved"
+        : "rejected";
 
 export default function DisputesPage() {
-  const t = useCopy().platform.admin.management.disputes;
+  const copy = useCopy();
+  const t = copy.platform.admin.management.disputes;
   const { lang } = useI18n();
   useDocumentTitle(t.title);
-  const [disputes, setDisputes] = useState(disputesData);
+  const { data } = usePlatform();
+  const [rows, setRows] = useState<AdminDispute[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [selectedDisputeId, setSelectedDisputeId] = useState<number | null>(null);
+  const [selectedDisputeId, setSelectedDisputeId] = useState<string | null>(null);
 
-  // تغيير حالة النزاع
-  const updateDisputeStatus = (disputeId: number, newStatus: string) => {
-    setDisputes((currentDisputes) =>
-      currentDisputes.map((dispute) =>
-        dispute.id === disputeId
-          ? { ...dispute, status: newStatus }
-          : dispute
-      )
-    );
+  useEffect(() => {
+    let cancelled = false;
+    fetchAdminDisputes()
+      .then((fetched) => {
+        if (!cancelled) setRows(fetched);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError(caught instanceof Error ? caught.message : String(caught));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const disputes: AdminDisputeRow[] = rows.map((dispute) => {
+    const booking = data.bookings.find((item) => item.id === dispute.bookingId);
+    const car = booking
+      ? data.cars.find((item) => item.id === booking.carId)
+      : undefined;
+    const office = booking
+      ? data.offices.find((item) => item.id === booking.officeId)
+      : undefined;
+    const renter = booking
+      ? data.users.find((item) => item.id === booking.userId)
+      : undefined;
+    const complainantName = booking?.renterName ?? renter?.name ?? "—";
+    const reasonLabel = dispute.reason.replace(/_/g, " ");
+    return {
+      id: dispute.id,
+      disputeNumber: dispute.id,
+      bookingId: dispute.bookingId,
+      complainant: { en: complainantName, ar: complainantName },
+      respondent: office?.name ?? { en: "—", ar: "—" },
+      car: car ? `${car.make} ${car.model}` : "—",
+      reason: { en: reasonLabel, ar: reasonLabel },
+      description: dispute.description,
+      submittedAt: dispute.createdAt,
+      priority: dispute.priority === "critical" ? "high" : dispute.priority,
+      status: toAdminStatus(dispute.status),
+    };
+  });
+
+  const changeDisputeStatus = async (disputeId: string, newStatus: string) => {
+    setError("");
+    try {
+      const status = toDisputeStatus(newStatus);
+      await updateDisputeStatus(disputeId, status);
+      setRows((current) =>
+        current.map((dispute) =>
+          dispute.id === disputeId ? { ...dispute, status } : dispute,
+        ),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
 
   // البحث والفلترة
@@ -71,6 +160,17 @@ export default function DisputesPage() {
           {t.subtitle}
         </p>
       </div>
+
+      {loading && (
+        <p role="status" className="text-sm text-sage">
+          {copy.platform.common.loading} — {copy.platform.common.loadingBody}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {copy.platform.common.errorTitle} — {error}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
@@ -199,7 +299,7 @@ export default function DisputesPage() {
                   <select
                     value={dispute.status}
                     onChange={(e) =>
-                      updateDisputeStatus(dispute.id, e.target.value)
+                      void changeDisputeStatus(dispute.id, e.target.value)
                     }
                     className="rounded-lg border border-stone bg-linen px-3 py-2 text-xs text-forest outline-none focus:border-forest"
                   >

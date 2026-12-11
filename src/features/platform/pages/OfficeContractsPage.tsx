@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, FileText } from 'lucide-react'
 import { ContractStatusPill, money, usePlatformFormatters } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { useCopy } from '@/i18n/context'
 
 export default function OfficeContractsPage() {
@@ -25,6 +26,8 @@ export default function OfficeContractsPage() {
           {t.platform.admin.awaitingOffice}: {awaiting}
         </span>
       </div>
+
+      <PlatformStatus />
 
       {contracts.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-ink/15 bg-linen px-6 py-14 text-center">

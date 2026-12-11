@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Clock, FileText, ShieldCheck } from 'lucide-
 import { Button } from '@/components/ui/Button'
 import { AccountTabs } from '@/features/platform/components/AccountTabs'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useToast } from '@/components/ui/Toast'
 import {
@@ -22,6 +23,8 @@ import type {
 } from '@/features/verification/types/verification'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
+import { STORAGE_BUCKETS } from '@/lib/storage'
+import { useSignedStorageUrl } from '@/components/ui/StoredImage'
 
 type TenantKind = 'syrian_tenant' | 'foreign_tenant'
 
@@ -47,6 +50,22 @@ function isReadOnly(request: VerificationRequest | undefined): boolean {
 }
 
 export default function VerificationPage() {
+  const { user } = useAuth()
+  const { data, loading } = usePlatform()
+  const latest = user
+    ? getLatestTenantVerification(data.verificationRequests, user.id)
+    : undefined
+  if (loading && !latest) {
+    return (
+      <div className="container-page pb-24 pt-40">
+        <PlatformStatus />
+      </div>
+    )
+  }
+  return <VerificationForm key={latest?.id ?? 'new'} />
+}
+
+function VerificationForm() {
   const { user } = useAuth()
   const { data } = usePlatform()
   const { copy: t } = useI18n()
@@ -117,7 +136,11 @@ export default function VerificationPage() {
     documents.some(
       (document) =>
         document.kind === requiredKind &&
-        (!needsFreshDocuments || getVerificationDocumentPreview(document.id) !== null),
+        // On resubmission a document counts when its file is already stored
+        // from the earlier submission or freshly chosen in this session.
+        (!needsFreshDocuments ||
+          Boolean(document.storagePath) ||
+          getVerificationDocumentPreview(document.id) !== null),
     ),
   )
   const statusLabel = latest
@@ -180,7 +203,7 @@ export default function VerificationPage() {
       setError('')
     }
 
-  const submit = () => {
+  const submit = async () => {
     if (!user || !hasRequiredDocuments) {
       setError(formCopy.requiredFields)
       return
@@ -207,7 +230,7 @@ export default function VerificationPage() {
             drivingLicenseNumber: fields.drivingLicenseNumber,
             drivingLicenseExpiresAt: fields.drivingLicenseExpiresAt,
           }
-    const result = submitVerification({
+    const result = await submitVerification({
       kind,
       entityId: user.id,
       applicantId: user.id,
@@ -220,8 +243,8 @@ export default function VerificationPage() {
       setError(
         result.code === 'already_approved'
           ? accountCopy.alreadyVerified
-          : result.code === 'missing_documents'
-            ? formCopy.requiredFields
+          : result.code === 'upload_failed'
+            ? formCopy.uploadFailed
             : formCopy.requiredFields,
       )
       return
@@ -407,17 +430,25 @@ export default function VerificationPage() {
                           </p>
                         </div>
                       </div>
-                      {!readOnly && (
-                        <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-ink/15 px-3 text-[11px] font-medium text-ink/65 hover:border-ink/35 hover:text-ink">
-                          {formCopy.chooseFile}
-                          <input
-                            type="file"
-                            accept="application/pdf,image/jpeg,image/png,image/webp"
-                            className="sr-only"
-                            onChange={handleFile(documentKind)}
+                      <div className="flex shrink-0 items-center gap-2">
+                        {document?.storagePath && (
+                          <StoredDocumentPreview
+                            document={document}
+                            label={verificationCopy.openPreview}
                           />
-                        </label>
-                      )}
+                        )}
+                        {!readOnly && (
+                          <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-ink/15 px-3 text-[11px] font-medium text-ink/65 hover:border-ink/35 hover:text-ink">
+                            {formCopy.chooseFile}
+                            <input
+                              type="file"
+                              accept="application/pdf,image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={handleFile(documentKind)}
+                            />
+                          </label>
+                        )}
+                      </div>
                     </li>
                   )
                 })}
@@ -427,7 +458,9 @@ export default function VerificationPage() {
                 <p className="mt-3 text-[11px] leading-5 text-ink/45">{formCopy.fileHint}</p>
               )}
               {needsFreshDocuments && documents.some(
-                (document) => getVerificationDocumentPreview(document.id) === null,
+                (document) =>
+                  !document.storagePath &&
+                  getVerificationDocumentPreview(document.id) === null,
               ) && (
                 <p className="mt-2 text-[11px] leading-5 text-amber-800">
                   {verificationCopy.noPreview}
@@ -438,7 +471,7 @@ export default function VerificationPage() {
               {!readOnly && (
                 <Button
                   type="button"
-                  onClick={submit}
+                  onClick={() => void submit()}
                   disabled={busy || !hasRequiredDocuments}
                   className="mt-5"
                 >
@@ -461,6 +494,47 @@ export default function VerificationPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * View affordance for a document already uploaded to the private
+ * verification-documents bucket: a thumbnail for images, a link for PDFs,
+ * both through a short-lived signed URL. Renders nothing until the signed
+ * URL resolves (or if access is denied).
+ */
+function StoredDocumentPreview({
+  document,
+  label,
+}: {
+  document: VerificationDocument
+  label: string
+}) {
+  const url = useSignedStorageUrl(
+    STORAGE_BUCKETS.verificationDocuments,
+    document.storagePath,
+  )
+  if (!url) return null
+  if (document.mediaType === 'application/pdf') {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-9 items-center rounded-full border border-ink/15 px-3 text-[11px] font-medium text-ink/65 hover:border-ink/35 hover:text-ink"
+      >
+        {label}
+      </a>
+    )
+  }
+  return (
+    <a href={url} target="_blank" rel="noreferrer" aria-label={label} title={label}>
+      <img
+        src={url}
+        alt={document.fileName}
+        className="size-9 rounded-lg border border-ink/10 object-cover"
+      />
+    </a>
   )
 }
 

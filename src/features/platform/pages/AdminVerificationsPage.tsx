@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { useToast } from '@/components/ui/Toast'
 import { useAuth } from '@/features/auth/AuthContext'
-import { usePlatform, } from '@/features/platform/PlatformContext'
+import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { usePlatformFormatters } from '@/features/platform/components/pills'
 import {
   decideVerificationRequest,
@@ -21,6 +22,8 @@ import type {
 } from '@/features/verification/types/verification'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
+import { STORAGE_BUCKETS } from '@/lib/storage'
+import { useSignedStorageUrl } from '@/components/ui/StoredImage'
 
 type Category = 'all' | VerificationKind
 
@@ -126,8 +129,15 @@ export default function AdminVerificationsPage() {
     (request) => request.status === 'VERIFICATION_FAILED',
   ).length
   const previewDocument = selected?.documents.find((document) => document.id === previewId)
+  // Stored files resolve through a signed URL, so the preview survives a
+  // reload; the session object URL only covers a file chosen moments ago in
+  // this tab. Seeded rows have neither and show the no-file note.
+  const storedPreviewUrl = useSignedStorageUrl(
+    STORAGE_BUCKETS.verificationDocuments,
+    previewDocument?.storagePath,
+  )
   const previewUrl = previewDocument
-    ? getVerificationDocumentPreview(previewDocument.id)
+    ? (storedPreviewUrl ?? getVerificationDocumentPreview(previewDocument.id))
     : null
 
   const showError = (message: string) => {
@@ -135,8 +145,8 @@ export default function AdminVerificationsPage() {
     toast({ title: copy.failed, description: message })
   }
 
-  const runCheck = (requestId: string, authority: VerificationAuthority) => {
-    const result = runVerificationCheck(requestId, authority)
+  const runCheck = async (requestId: string, authority: VerificationAuthority) => {
+    const result = await runVerificationCheck(requestId, authority)
     if (!result.ok) {
       showError(result.code === 'not_ready' ? copy.notReady : copy.failed)
       return
@@ -144,11 +154,11 @@ export default function AdminVerificationsPage() {
     toast({ title: copy.success, description: copy.successBody })
   }
 
-  const decide = (
+  const decide = async (
     decision: 'approve' | 'reject' | 'request_resubmission',
   ) => {
     if (!selected || !user) return
-    const result = decideVerificationRequest(selected.id, decision, user.name, reason)
+    const result = await decideVerificationRequest(selected.id, decision, user.name, reason)
     if (!result.ok) {
       showError(
         result.code === 'reason_required'
@@ -186,6 +196,8 @@ export default function AdminVerificationsPage() {
         </div>
         <ShieldCheck className="size-8 text-sage/50" aria-hidden="true" />
       </header>
+
+      <PlatformStatus />
 
       <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900">
         {copy.externalNotice}
@@ -322,7 +334,7 @@ export default function AdminVerificationsPage() {
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={() => runCheck(selected.id, authority)}
+                            onClick={() => void runCheck(selected.id, authority)}
                           >
                             {copy.runCheck}
                           </Button>
@@ -409,16 +421,16 @@ export default function AdminVerificationsPage() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    onClick={() => decide('approve')}
+                    onClick={() => void decide('approve')}
                     disabled={selected.status !== 'VERIFICATION_SUCCESSFUL'}
                   >
                     <CheckCircle2 className="size-4" aria-hidden="true" />
                     {copy.approve}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => decide('request_resubmission')}>
+                  <Button type="button" variant="outline" onClick={() => void decide('request_resubmission')}>
                     {copy.requestResubmission}
                   </Button>
-                  <Button type="button" variant="outline" onClick={() => decide('reject')}>
+                  <Button type="button" variant="outline" onClick={() => void decide('reject')}>
                     <XCircle className="size-4" aria-hidden="true" />
                     {copy.reject}
                   </Button>

@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import HomePage from '@/pages/HomePage'
 
 export function RoleHome() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  if (loading) return null
   return user ? <Navigate to={getRoleHome(user.role)} replace /> : <HomePage />
 }

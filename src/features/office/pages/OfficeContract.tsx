@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { ButtonLink } from '@/components/ui/Button'
+import { Button, ButtonLink } from '@/components/ui/Button'
+import { useToast } from '@/components/ui/Toast'
 import { Accordion } from '@/components/ui/Accordion'
 import { SectionLabel } from '@/components/ui/SectionLabel'
 import { ContractPaper } from '@/features/office/components/ContractPaper'
@@ -9,7 +11,10 @@ import { OfficeError, OfficeEmpty } from '@/features/office/components/OfficeNot
 import { Skeleton } from '@/features/office/components/OfficeSkeleton'
 import { useOffice } from '@/features/office/context/office-context'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
-import { pick } from '@/features/office/lib/format'
+import { officeErrorMessage } from '@/features/office/lib/errors'
+import { formatDateTime, pick } from '@/features/office/lib/format'
+import { officeService } from '@/features/office/services/officeService'
+import type { OfficeContract as OfficeContractRecord } from '@/features/office/types/office.types'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
@@ -145,11 +150,122 @@ export default function OfficeContract() {
         </div>
 
         <aside className="lg:col-span-5">
-          <div className="lg:sticky lg:top-24">
+          <div className="space-y-6 lg:sticky lg:top-24">
             <InsurancePackage insurance={booking.insurance} />
+            <ContractApprovals
+              bookingId={booking.id}
+              canApprove={booking.status !== 'pending' && booking.status !== 'rejected'}
+            />
           </div>
         </aside>
       </div>
     </div>
+  )
+}
+
+function ContractApprovals({
+  bookingId,
+  canApprove,
+}: {
+  bookingId: string
+  canApprove: boolean
+}) {
+  const t = useOfficeCopy()
+  const { lang } = useI18n()
+  const { toast } = useToast()
+  const copy = t.contract.approvals
+  const [contract, setContract] = useState<OfficeContractRecord | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [approving, setApproving] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    officeService
+      .getContract(bookingId)
+      .then((record) => {
+        if (!cancelled) {
+          setContract(record)
+          setError(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [bookingId, attempt])
+
+  const officeApproved = contract?.approvals.some((item) => item.party === 'office') ?? false
+
+  const approve = async () => {
+    setApproving(true)
+    try {
+      setContract(await officeService.approveContract(bookingId))
+      toast({ title: copy.approvedToast })
+    } catch (caught) {
+      toast({
+        tone: 'error',
+        title: copy.title,
+        description: officeErrorMessage(caught, t.errors),
+      })
+    } finally {
+      setApproving(false)
+    }
+  }
+
+  return (
+    <section className="border border-ink/10 p-5 sm:p-6">
+      <p className="label text-copper">{copy.label}</p>
+      <h2 className="mt-3 font-display text-[2rem] leading-none text-ink">{copy.title}</h2>
+
+      {loading ? (
+        <p aria-busy="true" className="mt-4 text-[12px] text-ink/45">
+          {t.common.loading}
+        </p>
+      ) : error ? (
+        <div role="alert" className="mt-4">
+          <p className="text-[12px] text-clay">{t.common.errorBody}</p>
+          <Button
+            variant="outline"
+            className="mt-3"
+            onClick={() => {
+              setLoading(true)
+              setAttempt((current) => current + 1)
+            }}
+          >
+            {t.common.retry}
+          </Button>
+        </div>
+      ) : !contract ? (
+        <p className="mt-4 text-[12px] leading-relaxed text-ink/45">{copy.noContract}</p>
+      ) : contract.approvals.length === 0 ? (
+        <p className="mt-4 text-[12px] text-ink/45">{copy.empty}</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-ink/10 border-t border-ink/10">
+          {contract.approvals.map((approval) => (
+            <li key={approval.id} className="py-3">
+              <p className="text-[13px] font-medium text-ink/80">
+                {copy.party[approval.party]} · {approval.signerName}
+              </p>
+              <p className="mt-1 text-[11px] text-ink/45">
+                {formatDateTime(approval.approvedAt, lang)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {canApprove && !officeApproved && !loading && !error && (
+        <Button className="mt-5" disabled={approving} onClick={() => void approve()}>
+          {approving ? copy.approving : copy.approve}
+        </Button>
+      )}
+    </section>
   )
 }

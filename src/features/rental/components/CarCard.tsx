@@ -1,6 +1,6 @@
 import { CarFront, ChevronLeft, Fuel, Settings2, ShieldCheck, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { assets, type ImageAsset } from '@/lib/images'
+import { assets } from '@/lib/images'
 import { money } from '../format'
 import type { Car } from '@/features/rental/types'
 import { rt as copy } from '../strings'
@@ -14,7 +14,7 @@ type CarCardProps = {
 }
 
 export function CarCard({ car, days, from, to, city }: CarCardProps) {
-  const image: ImageAsset = assets[car.image]
+  const fallback = assets.hero
   const query = new URLSearchParams({ city, from, to }).toString()
   const dailyTotal = car.pricePerDay * days
 
@@ -23,15 +23,15 @@ export function CarCard({ car, days, from, to, city }: CarCardProps) {
       <Link to={`/renter/cars/${car.id}?${query}`} className="block" aria-label={`${car.name} — ${copy.results.details}`}>
         <div className="relative overflow-hidden bg-sand">
           <img
-            src={image.src}
-            srcSet={image.srcSet}
+            src={car.imageUrl ?? fallback.src}
+            srcSet={car.imageUrl ? undefined : fallback.srcSet}
             sizes="(min-width: 1280px) 28vw, (min-width: 640px) 45vw, 100vw"
-            alt={image.alt || car.name}
-            width={image.width}
-            height={image.height}
+            alt={car.name}
+            width={fallback.width}
+            height={fallback.height}
             loading="lazy"
             className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.04]"
-            style={{ objectPosition: image.focalPoint }}
+            style={{ objectPosition: fallback.focalPoint }}
           />
           <span className="absolute start-3 top-3 rounded-full border border-ivory/70 bg-ivory/90 px-3 py-1 text-[0.68rem] font-medium text-forest backdrop-blur-sm">
             {car.category}

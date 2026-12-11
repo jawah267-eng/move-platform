@@ -4,6 +4,9 @@ import type {
   VerificationKind,
   VerificationRequest,
 } from '@/features/verification/types/verification'
+import { getCheckStatus, isFailedCheckStatus } from './verificationResults'
+
+export { getCheckStatus }
 
 export function getLatestVerification(
   requests: VerificationRequest[],
@@ -38,10 +41,23 @@ export function hasSuccessfulAuthorityChecks(
   )
 }
 
+/** True when any required authority check has a real failure result. */
+export function hasFailedAuthorityChecks(
+  request: VerificationRequest,
+): boolean {
+  return getRequiredAuthorities(request.kind).some((authority) =>
+    isFailedCheckStatus(getCheckStatus(request, authority)),
+  )
+}
+
 export function isVerificationApproved(
   request: VerificationRequest | undefined,
 ): boolean {
-  if (!request || request.status !== 'APPROVED' || !hasSuccessfulAuthorityChecks(request)) {
+  // Approval is a human (admin) decision recorded on the request. External
+  // registry checks have no live integration yet, so they sit at
+  // NOT_REQUESTED/PENDING and must not block approval — but a real failure
+  // result on any required check does.
+  if (!request || request.status !== 'APPROVED' || hasFailedAuthorityChecks(request)) {
     return false
   }
   const expiryDates =
@@ -81,8 +97,7 @@ export function isVehicleVerificationCurrent(
     request.details.make === car.make &&
     request.details.model === car.model &&
     request.details.year === car.year &&
-    request.details.plate === car.plate &&
-    request.details.registrationNumber === car.plate
+    request.details.plate === car.plate
   )
 }
 

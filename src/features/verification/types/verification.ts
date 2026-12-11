@@ -49,6 +49,8 @@ export type VerificationDocument = {
   fileName: string
   mediaType: string
   uploadedAt: string
+  /** verification_documents.storage_path in the private verification-documents bucket. */
+  storagePath?: string | null
 }
 
 export type VerificationAuthorityCheck = {

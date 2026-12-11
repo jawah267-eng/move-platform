@@ -12,8 +12,9 @@ import {
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { assets, type ImageAsset } from '@/lib/images'
-import { getCar } from '../mockData'
+import { assets } from '@/lib/images'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { fmtDate, money, rentalDays } from '../format'
 import { rt as copy } from '../strings'
 
@@ -21,6 +22,8 @@ export default function BookingSummaryPage() {
   const { carId } = useParams<{ carId: string }>()
   const [searchParams] = useSearchParams()
 
+  const { getCar, carsLoading, carsError } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId ?? '')
   const city = searchParams.get('city') || copy.home.cityValue
   const from = searchParams.get('from') || ''
@@ -30,6 +33,9 @@ export default function BookingSummaryPage() {
     Boolean(from && to) &&
     new Date(`${to}T00:00:00`).getTime() > new Date(`${from}T00:00:00`).getTime()
 
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10 sm:py-14">
@@ -53,7 +59,7 @@ export default function BookingSummaryPage() {
     to,
   }).toString()}`
 
-  const image: ImageAsset = assets[car.image]
+  const fallbackImage = assets.hero
   const days = hasValidDates ? rentalDays(from, to) : 0
   const rent = car.pricePerDay * days
   const totalDue = rent + car.deposit
@@ -121,14 +127,14 @@ export default function BookingSummaryPage() {
             <section className="overflow-hidden rounded-[1.6rem] border border-stone/80 bg-linen paper-shadow">
               <div className="relative overflow-hidden bg-sand">
                 <img
-                  src={image.src}
-                  srcSet={image.srcSet}
+                  src={car.imageUrl ?? fallbackImage.src}
+                  srcSet={car.imageUrl ? undefined : fallbackImage.srcSet}
                   sizes="(min-width: 1280px) 65vw, 100vw"
-                  alt={image.alt || car.name}
-                  width={image.width}
-                  height={image.height}
+                  alt={car.name}
+                  width={fallbackImage.width}
+                  height={fallbackImage.height}
                   className="aspect-[16/8] w-full object-cover"
-                  style={{ objectPosition: image.focalPoint }}
+                  style={{ objectPosition: fallbackImage.focalPoint }}
                 />
                 <span className="absolute bottom-4 end-4 rounded-full border border-ivory/70 bg-forest/85 px-4 py-2 text-xs font-medium text-ivory backdrop-blur-sm">
                   {car.year} · {car.category}

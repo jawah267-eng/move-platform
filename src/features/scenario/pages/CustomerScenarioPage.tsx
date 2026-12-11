@@ -4,7 +4,7 @@ import { CarPhoto } from '@/features/platform/components/CarPhoto'
 import { usePlatform } from '@/features/platform/PlatformContext'
 import { useScenario } from '@/features/scenario/ScenarioContext'
 import { useScenarioFormat } from '@/features/scenario/components/format'
-import { CaseHero, ScenarioToolbar, SectionShell } from '@/features/scenario/components/ScenarioUI'
+import { CaseHero, ScenarioCaseState, ScenarioToolbar, SectionShell } from '@/features/scenario/components/ScenarioUI'
 import {
   ContractSection,
   DecisionStatusSection,
@@ -24,6 +24,7 @@ function SelectionStrip() {
   const f = useScenarioFormat()
   const { state } = useScenario()
   const { data } = usePlatform()
+  if (!state) return null
   const office = data.offices.find((item) => item.id === state.office.id)
   const steps = [
     t.scenario.customer.journeyStep1,
@@ -93,6 +94,15 @@ export default function CustomerScenarioPage() {
   const t = useCopy()
   const { state } = useScenario()
   useDocumentTitle(t.scenario.customer.title)
+
+  if (!state) {
+    return (
+      <ScenarioCaseState
+        backTo="/account/contracts"
+        backLabel={t.scenario.common.backCustomer}
+      />
+    )
+  }
 
   const nav = [
     { href: '#case-summary', label: t.scenario.common.step.summary },

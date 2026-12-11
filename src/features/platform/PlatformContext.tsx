@@ -11,14 +11,17 @@ import { useAuth } from '@/features/auth/AuthContext'
 import {
   ensureUser,
   getPlatformState,
-  resetPlatform,
+  getPlatformStatus,
+  refreshPlatform,
   subscribePlatform,
 } from '@/features/platform/platformService'
 import type { PlatformState } from '@/features/platform/types'
 
 type PlatformContextValue = {
   data: PlatformState
-  reset: () => void
+  loading: boolean
+  error: string | null
+  refresh: () => Promise<void>
 }
 
 const PlatformContext = createContext<PlatformContextValue | null>(null)
@@ -26,26 +29,40 @@ const PlatformContext = createContext<PlatformContextValue | null>(null)
 export function PlatformProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [data, setData] = useState<PlatformState>(() => getPlatformState())
+  const [status, setStatus] = useState(() => getPlatformStatus())
 
-  useEffect(() => subscribePlatform(() => setData(getPlatformState())), [])
+  useEffect(
+    () =>
+      subscribePlatform(() => {
+        setData(getPlatformState())
+        setStatus(getPlatformStatus())
+      }),
+    [],
+  )
+
+  // Load on mount and whenever the signed-in user changes (RLS scope changes
+  // with the session, so sign-in/out must refetch; sign-out clears gated rows).
+  const userId = user?.id ?? null
+  useEffect(() => {
+    void refreshPlatform()
+  }, [userId])
 
   useEffect(() => {
     if (!user) return
-    ensureUser({
+    void ensureUser({
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
-    })
-    setData(getPlatformState())
+    }).catch(() => undefined)
   }, [user])
 
-  const reset = useCallback(() => {
-    resetPlatform()
-    setData(getPlatformState())
-  }, [])
+  const refresh = useCallback(() => refreshPlatform(true), [])
 
-  const value = useMemo(() => ({ data, reset }), [data, reset])
+  const value = useMemo(
+    () => ({ data, loading: status.loading, error: status.error, refresh }),
+    [data, status, refresh],
+  )
 
   return <PlatformContext.Provider value={value}>{children}</PlatformContext.Provider>
 }

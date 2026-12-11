@@ -17,8 +17,10 @@ import {
 
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '../mockData'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { rt as copy } from '../strings'
+import { AUTH_REQUIRED, recordPayment } from '../rentalService'
 
 type PaymentMethod = 'SHAM_CASH' | 'BANK_CARD'
 
@@ -30,6 +32,7 @@ type PaymentSummary = {
 }
 
 type PaymentNavigationState = {
+  bookingId?: string
   contractNumber?: string
   renter?: Record<string, string>
   renterType?: 'local' | 'foreign'
@@ -73,6 +76,8 @@ export default function PaymentPage() {
   const location = useLocation()
 
   const flowState = (location.state ?? {}) as PaymentNavigationState
+  const { getCar, carsLoading, carsError, bookings } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId)
 
   const [paymentMethod, setPaymentMethod] =
@@ -81,6 +86,7 @@ export default function PaymentPage() {
   const [transferReference, setTransferReference] = useState('')
   const [error, setError] = useState('')
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const from = searchParams.get('from') || ''
   const to = searchParams.get('to') || ''
@@ -88,11 +94,16 @@ export default function PaymentPage() {
   const contractNumber = flowState.contractNumber || '—'
   const renterName = flowState.renter?.fullName || '—'
 
+  // The booking exists once the renter approved the contract; office
+  // approval happens from the office account and is not required here.
+  const bookingId =
+    flowState.bookingId ??
+    bookings.find((booking) => booking.carId === carId && booking.status !== 'CANCELLED' && booking.status !== 'CLOSED')?.id
   const contractApproved = Boolean(
-    flowState.contractNumber &&
+    bookingId &&
+      flowState.contractNumber &&
       flowState.renter?.fullName &&
-      flowState.renterApproved &&
-      flowState.officeApproved,
+      flowState.renterApproved,
   )
 
   const query = searchParams.toString()
@@ -105,6 +116,9 @@ export default function PaymentPage() {
     query ? `?${query}` : ''
   }`
 
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10">
@@ -171,11 +185,11 @@ export default function PaymentPage() {
     flowState.paymentSummary?.total ??
     rentAmount + insuranceAmount + depositAmount
 
-  // Simulate payment for demo purposes.
-  const completeDemoPayment = () => {
+  // No live gateway: record the payment as PENDING for office confirmation.
+  const completePayment = async () => {
     setError('')
 
-    if (!paymentMethod) return
+    if (!paymentMethod || !bookingId || saving) return
 
     if (
       paymentMethod === 'SHAM_CASH' &&
@@ -185,17 +199,32 @@ export default function PaymentPage() {
       return
     }
 
-    const paymentReceipt: PaymentReceipt = {
-      method: paymentMethod,
-      reference:
-        paymentMethod === 'SHAM_CASH'
-          ? transferReference.trim()
-          : `CARD-DEMO-${car.id.toUpperCase()}`,
-      amount: totalAmount,
-      paidAt: new Date().toISOString(),
+    setSaving(true)
+    try {
+      const paymentId = await recordPayment({
+        bookingId,
+        method: paymentMethod === 'SHAM_CASH' ? 'sham_cash' : 'card',
+        amount: totalAmount,
+        currency: car.currency || 'USD',
+      })
+      setReceipt({
+        method: paymentMethod,
+        reference:
+          paymentMethod === 'SHAM_CASH'
+            ? transferReference.trim()
+            : paymentId,
+        amount: totalAmount,
+        paidAt: new Date().toISOString(),
+      })
+    } catch (paymentError) {
+      setError(
+        paymentError instanceof Error && paymentError.message === AUTH_REQUIRED
+          ? copy.common.loginRequired
+          : copy.common.saveError,
+      )
+    } finally {
+      setSaving(false)
     }
-
-    setReceipt(paymentReceipt)
   }
 
   const selectedMethodLabel =
@@ -580,9 +609,9 @@ export default function PaymentPage() {
           <Button
             type="button"
             size="lg"
-            disabled={!paymentMethod || Boolean(receipt)}
+            disabled={!paymentMethod || Boolean(receipt) || saving}
             className="mt-6 w-full justify-center"
-            onClick={completeDemoPayment}
+            onClick={() => void completePayment()}
           >
             {paymentMethod === 'SHAM_CASH'
               ? copy.payment.simulateWalletPayment
@@ -596,7 +625,7 @@ export default function PaymentPage() {
         </section>
       </Reveal>
 
-      {/* Payment Success */}
+      {/* Payment recorded (pending office confirmation) */}
       {receipt && (
         <Reveal>
           <section className="rounded-[1.5rem] border border-sage/30 bg-linen p-5 paper-shadow sm:p-7">
@@ -675,8 +704,9 @@ export default function PaymentPage() {
               to={handoverUrl}
               state={{
                 ...flowState,
+                bookingId,
                 payment: {
-                  status: 'PAID',
+                  status: 'PENDING',
                   method: receipt.method,
                   reference: receipt.reference,
                   amount: receipt.amount,
@@ -694,7 +724,7 @@ export default function PaymentPage() {
         </Reveal>
       )}
 
-      {/* Demo Disclaimer */}
+      {/* Payment disclaimer */}
       <Reveal delay={0.16}>
         <section className="flex items-start gap-3 rounded-xl border border-copper/20 bg-copper/5 p-4">
           <AlertCircle

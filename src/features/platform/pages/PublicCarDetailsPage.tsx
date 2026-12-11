@@ -23,17 +23,14 @@ import {
 } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
 import { listReviewsForCar } from '@/features/platform/platformService'
-import {
-  isOfficeVerificationCurrent,
-  isVehicleVerificationCurrent,
-} from '@/features/verification/services/verificationRules'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export default function PublicCarDetailsPage() {
   const { carId } = useParams<{ carId: string }>()
-  const { data } = usePlatform()
+  const { data, loading } = usePlatform()
   const { user } = useAuth()
   const { copy: t, lang } = useI18n()
   const { date } = usePlatformFormatters()
@@ -42,6 +39,14 @@ export default function PublicCarDetailsPage() {
 
   const car = data.cars.find((item) => item.id === carId)
   useDocumentTitle(car ? `${car.make} ${car.model}` : t.platform.car.notFoundTitle)
+
+  if (!car && loading) {
+    return (
+      <div className="container-page pb-24 pt-40">
+        <PlatformStatus />
+      </div>
+    )
+  }
 
   if (!car) {
     return (
@@ -61,10 +66,7 @@ export default function PublicCarDetailsPage() {
   const reviews = listReviewsForCar(car.id)
   const rentHref = `/rent/${car.id}`
   const loginHref = `/login?redirect=${encodeURIComponent(rentHref)}`
-  const canRent =
-    car.status === 'available' &&
-    isOfficeVerificationCurrent(data.verificationRequests, car.officeId) &&
-    isVehicleVerificationCurrent(data.verificationRequests, car)
+  const canRent = car.status === 'available' && !car.hidden && office?.active !== false
 
   return (
     <div className="pb-24 pt-28">
