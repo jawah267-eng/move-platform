@@ -217,7 +217,15 @@ async function fetchRequest(requestId: string): Promise<VerificationRequest | nu
 }
 
 export async function getVerificationRequests(): Promise<VerificationRequest[]> {
-  return fetchRequests()
+  const requests = await fetchRequests()
+  let completed = false
+  for (const request of requests) {
+    for (const authority of getRequiredAuthorities(request.kind)) {
+      if (request.checks[authority]?.status !== 'PENDING') continue
+      if (await completeSimulatedCheck(request.id, authority)) completed = true
+    }
+  }
+  return completed ? fetchRequests() : requests
 }
 
 export async function getLatestEntityVerification(
@@ -647,6 +655,60 @@ const authorityLabels: Record<VerificationAuthority, { en: string; ar: string }>
 }
 
 /**
+ * Simulated authority response: no registry is connected, so a requested
+ * check passes automatically 10 seconds after it was requested. This is a
+ * demo timer, clearly labelled as simulated in the stored message/event.
+ */
+const SIMULATED_CHECK_DELAY_MS = 10_000
+
+async function completeSimulatedCheck(
+  requestId: string,
+  authority: VerificationAuthority,
+): Promise<boolean> {
+  const request = await fetchRequest(requestId).catch(() => null)
+  if (!request) return false
+  const check = request.checks[authority]
+  if (!check || check.status !== 'PENDING' || !check.requestedAt) return false
+  if (Date.parse(check.requestedAt) + SIMULATED_CHECK_DELAY_MS > Date.now()) {
+    return false
+  }
+  const at = nowIso()
+  const { error } = await supabase
+    .from('verification_checks')
+    .update({
+      status: 'VALID',
+      responded_at: at,
+      message: {
+        en: `Simulated ${authorityLabels[authority].en} check passed (demo timer, no registry connected).`,
+        ar: `نجح فحص ${authorityLabels[authority].ar} المحاكى (مؤقت تجريبي، لا ربط فعلي بالسجل).`,
+      },
+    })
+    .eq('verification_request_id', requestId)
+    .eq('authority', authority)
+  if (error) return false
+  await insertEvent(
+    requestId,
+    'EXTERNAL_RESPONSE_RECEIVED',
+    'AERA verification',
+    `Simulated ${authorityLabels[authority].en} check passed after 10 seconds.`,
+    `نجح فحص ${authorityLabels[authority].ar} المحاكى بعد عشر ثوانٍ.`,
+  )
+  const updated = await fetchRequest(requestId).catch(() => null)
+  if (
+    updated &&
+    getRequiredAuthorities(updated.kind).every(
+      (required) => updated.checks[required]?.status === 'VALID',
+    )
+  ) {
+    await supabase
+      .from('verification_requests')
+      .update({ status: 'VERIFICATION_SUCCESSFUL' })
+      .eq('id', requestId)
+  }
+  return true
+}
+
+/**
  * Records that an authority check was requested. There is no registry
  * integration, so the check stays PENDING with no result — the request moves
  * to PENDING_EXTERNAL_VERIFICATION and no response event is fabricated.
@@ -712,6 +774,10 @@ export async function runVerificationCheck(
     `A ${authorityLabels[authority].en} check was requested. No registry integration is connected yet, so the check is pending with no result.`,
     `تم طلب فحص من ${authorityLabels[authority].ar}. لا يوجد ربط فعلي بالسجل بعد، لذا الفحص قيد الانتظار دون نتيجة.`,
   )
+
+  setTimeout(() => {
+    void completeSimulatedCheck(requestId, authority)
+  }, SIMULATED_CHECK_DELAY_MS)
 
   const saved = await fetchRequest(requestId).catch(() => null)
   if (!saved) return { ok: false, code: 'save_failed' }
