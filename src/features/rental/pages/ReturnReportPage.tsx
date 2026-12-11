@@ -52,7 +52,29 @@ type ReturnForm = {
   notes: string
 }
 
+type ReturnPhotoSlotKey =
+  | 'front'
+  | 'rear'
+  | 'leftSide'
+  | 'rightSide'
+  | 'frontLeft'
+  | 'frontRight'
+  | 'rearLeft'
+  | 'rearRight'
+  | 'odometer'
+  | 'fuelGauge'
+
+type ReturnPhotoSelection = Record<ReturnPhotoSlotKey, File | null>
+
+type ReturnPhotoSlot = {
+  key: ReturnPhotoSlotKey
+  title: string
+  hint: string
+}
+
 type PhotoDigest = {
+  key: ReturnPhotoSlotKey
+  label: string
   name: string
   size: number
   sha256: string
@@ -75,6 +97,33 @@ const inputClassName =
   'w-full rounded-xl border border-stone bg-white px-4 py-3 text-ink outline-none transition focus:border-sage'
 
 const labelClassName = 'mb-2 flex items-center gap-2 text-sm font-medium text-ink'
+
+// Keep the same ten photo positions and labels used in the handover report.
+const returnPhotoSlots: ReturnPhotoSlot[] = [
+  { key: 'front', ...rt.handoverReport.photoSlots.front },
+  { key: 'rear', ...rt.handoverReport.photoSlots.rear },
+  { key: 'leftSide', ...rt.handoverReport.photoSlots.leftSide },
+  { key: 'rightSide', ...rt.handoverReport.photoSlots.rightSide },
+  { key: 'frontLeft', ...rt.handoverReport.photoSlots.frontLeft },
+  { key: 'frontRight', ...rt.handoverReport.photoSlots.frontRight },
+  { key: 'rearLeft', ...rt.handoverReport.photoSlots.rearLeft },
+  { key: 'rearRight', ...rt.handoverReport.photoSlots.rearRight },
+  { key: 'odometer', ...rt.handoverReport.photoSlots.odometer },
+  { key: 'fuelGauge', ...rt.handoverReport.photoSlots.fuelGauge },
+]
+
+const emptyReturnPhotos: ReturnPhotoSelection = {
+  front: null,
+  rear: null,
+  leftSide: null,
+  rightSide: null,
+  frontLeft: null,
+  frontRight: null,
+  rearLeft: null,
+  rearRight: null,
+  odometer: null,
+  fuelGauge: null,
+}
 
 function getLocalDateTime() {
   const now = new Date()
@@ -189,7 +238,7 @@ export default function ReturnReportPage() {
     notes: '',
   })
 
-  const [photos, setPhotos] = useState<File[]>([])
+  const [photos, setPhotos] = useState<ReturnPhotoSelection>(emptyReturnPhotos)
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState('')
 
@@ -215,18 +264,28 @@ export default function ReturnReportPage() {
     }))
   }
 
-  const handlePhotoChange = (files: FileList | null) => {
-    setPhotos(Array.from(files ?? []))
+  const handlePhotoChange = (key: ReturnPhotoSlotKey, file: File | null) => {
+    setPhotos((current) => ({
+      ...current,
+      [key]: file,
+    }))
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
 
-    if (photos.length === 0) {
-      setError(rt.returnReport.missingPhotos)
+    const missingPhoto = returnPhotoSlots.some((slot) => !photos[slot.key])
+
+    if (missingPhoto) {
+      setError(rt.handoverReport.allPhotosRequired)
       return
     }
+
+    const selectedPhotos = returnPhotoSlots.map((slot) => ({
+      ...slot,
+      file: photos[slot.key] as File,
+    }))
 
     const odometer = Number(form.odometer)
 
@@ -247,10 +306,12 @@ export default function ReturnReportPage() {
 
     try {
       const photoDigests: PhotoDigest[] = await Promise.all(
-        photos.map(async (photo) => ({
-          name: photo.name,
-          size: photo.size,
-          sha256: await hashFile(photo),
+        selectedPhotos.map(async ({ key, title, file }) => ({
+          key,
+          label: title,
+          name: file.name,
+          size: file.size,
+          sha256: await hashFile(file),
         })),
       )
 
@@ -578,54 +639,70 @@ export default function ReturnReportPage() {
             </label>
           </div>
 
-          {/* Photos */}
-          <div>
-            <label className={labelClassName}>
-              <Camera size={18} />
-              {rt.returnReport.photos}
-            </label>
+          {/* Photos: use the same ten positions as the handover report. */}
+          <section className="space-y-4">
+            <div>
+              <h3 className={labelClassName}>
+                <Camera size={18} />
+                {rt.returnReport.photos}
+              </h3>
+              <p className="text-sm leading-7 text-ink/60">
+                التقط صورة جديدة لكل زاوية من الزوايا العشر نفسها المستخدمة في محضر الاستلام، حتى يمكن مقارنة حالة السيارة عند الاستلام والإرجاع.
+              </p>
+              <p className="mt-2 text-xs font-medium text-sage">
+                {rt.returnReport.selectedPhotos}:{' '}
+                {returnPhotoSlots.filter((slot) => photos[slot.key] !== null).length}/10
+              </p>
+            </div>
 
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-stone bg-white/60 px-5 py-8 text-center transition hover:border-sage">
-              <Camera className="mb-3 text-sage" size={28} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              {returnPhotoSlots.map((slot, index) => {
+                const selectedPhoto = photos[slot.key]
 
-              <span className="font-medium text-forest">
-                {rt.returnReport.choosePhotos}
-              </span>
+                return (
+                  <div
+                    key={slot.key}
+                    className="rounded-2xl border border-sand bg-white/70 p-4"
+                  >
+                    <div className="mb-3 flex items-start gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sage/10 text-sm font-semibold text-sage">
+                        {index + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <h4 className="font-semibold text-forest">
+                          {slot.title}
+                        </h4>
+                        <p className="mt-1 text-xs leading-6 text-ink/55">
+                          {slot.hint}
+                        </p>
+                      </div>
+                    </div>
 
-              <span className="mt-1 text-xs text-ink/50">
-                {rt.returnReport.photosHelp}
-              </span>
+                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-stone bg-linen px-3 py-3 text-sm font-medium text-forest transition hover:border-sage">
+                      <Camera size={17} />
+                      {rt.handoverReport.photoUploadLabel}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(event) =>
+                          handlePhotoChange(
+                            slot.key,
+                            event.currentTarget.files?.[0] ?? null,
+                          )
+                        }
+                        className="sr-only"
+                      />
+                    </label>
 
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(event) =>
-                  handlePhotoChange(event.currentTarget.files)
-                }
-                className="sr-only"
-              />
-            </label>
-
-            {photos.length > 0 && (
-              <div className="mt-3 rounded-xl bg-white/70 p-4">
-                <p className="mb-2 text-sm font-medium text-forest">
-                  {rt.returnReport.selectedPhotos} ({photos.length})
-                </p>
-
-                <div className="space-y-1">
-                  {photos.map((photo, index) => (
-                    <p
-                      key={`${photo.name}-${index}`}
-                      className="truncate text-sm text-ink/65"
-                    >
-                      {index + 1}. {photo.name}
+                    <p className="mt-2 truncate text-xs text-ink/55">
+                      {selectedPhoto?.name ?? 'لم يتم اختيار صورة بعد'}
                     </p>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
 
           {/* Damages */}
           <label className="block">
@@ -829,12 +906,15 @@ export default function ReturnReportPage() {
               </h3>
 
               <div className="mt-4 space-y-3">
-                {visibleReport.photos.map((photo, index) => (
+                {visibleReport.photos.map((photo) => (
                   <div
-                    key={`${photo.name}-${index}`}
+                    key={photo.key}
                     className="rounded-xl bg-linen p-3"
                   >
-                    <p className="text-sm font-medium text-forest">
+                    <p className="text-sm font-semibold text-forest">
+                      {photo.label}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-ink/55">
                       {photo.name}
                     </p>
 

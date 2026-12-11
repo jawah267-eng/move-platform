@@ -18,11 +18,16 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom'
+
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
 import { getCar } from '../mockData'
 import { fmtDate } from '../format'
 import { rt as copy } from '../strings'
+
+/* -------------------------------------------------------------------------- */
+/* Types                                                                      */
+/* -------------------------------------------------------------------------- */
 
 type HandoverNavigationState = {
   contractNumber?: string
@@ -32,6 +37,13 @@ type HandoverNavigationState = {
   officeApproved?: boolean
   renterApprovalTime?: string
   officeApprovalTime?: string
+}
+
+type HandoverPhoto = {
+  key: string
+  label: string
+  fileName: string
+  sha256: string
 }
 
 type HandoverData = {
@@ -48,8 +60,7 @@ type HandoverData = {
   location: string
   damages: string
   notes: string
-  photos: string[]
-  photoHashes: string[]
+  photos: HandoverPhoto[]
 }
 
 type IntegrityState = {
@@ -58,10 +69,60 @@ type IntegrityState = {
   isValid: boolean
 }
 
+/* -------------------------------------------------------------------------- */
+/* Vehicle Photo Checklist                                                    */
+/* -------------------------------------------------------------------------- */
+
+const handoverPhotoSlots = [
+  {
+    key: 'front',
+    ...copy.handoverReport.photoSlots.front,
+  },
+  {
+    key: 'rear',
+    ...copy.handoverReport.photoSlots.rear,
+  },
+  {
+    key: 'leftSide',
+    ...copy.handoverReport.photoSlots.leftSide,
+  },
+  {
+    key: 'rightSide',
+    ...copy.handoverReport.photoSlots.rightSide,
+  },
+  {
+    key: 'frontLeft',
+    ...copy.handoverReport.photoSlots.frontLeft,
+  },
+  {
+    key: 'frontRight',
+    ...copy.handoverReport.photoSlots.frontRight,
+  },
+  {
+    key: 'rearLeft',
+    ...copy.handoverReport.photoSlots.rearLeft,
+  },
+  {
+    key: 'rearRight',
+    ...copy.handoverReport.photoSlots.rearRight,
+  },
+  {
+    key: 'odometer',
+    ...copy.handoverReport.photoSlots.odometer,
+  },
+  {
+    key: 'fuelGauge',
+    ...copy.handoverReport.photoSlots.fuelGauge,
+  },
+] as const
+
+/* -------------------------------------------------------------------------- */
+/* Hash Utilities                                                             */
+/* -------------------------------------------------------------------------- */
 
 function canonicalize(value: unknown): string {
   if (value === null || typeof value !== 'object') {
-    return JSON.stringify(value)
+    return JSON.stringify(value) ?? 'null'
   }
 
   if (Array.isArray(value)) {
@@ -84,7 +145,7 @@ async function sha256Hex(
 ): Promise<string> {
   const data =
     typeof value === 'string'
-      ? new TextEncoder().encode(value).buffer as ArrayBuffer
+      ? (new TextEncoder().encode(value).buffer as ArrayBuffer)
       : value
 
   const digest = await crypto.subtle.digest('SHA-256', data)
@@ -94,15 +155,23 @@ async function sha256Hex(
     .join('')
 }
 
+/* -------------------------------------------------------------------------- */
+/* Date Utilities                                                             */
+/* -------------------------------------------------------------------------- */
 
 function localDateTimeValue() {
   const now = new Date()
+
   const local = new Date(
     now.getTime() - now.getTimezoneOffset() * 60_000,
   )
 
   return local.toISOString().slice(0, 16)
 }
+
+/* -------------------------------------------------------------------------- */
+/* Shared UI Components                                                       */
+/* -------------------------------------------------------------------------- */
 
 function InfoRow({
   label,
@@ -114,6 +183,7 @@ function InfoRow({
   return (
     <div className="rounded-xl border border-stone/60 bg-ivory p-4">
       <p className="text-xs text-olive">{label}</p>
+
       <p className="mt-2 break-words text-sm font-semibold leading-6 text-ink">
         {value || '—'}
       </p>
@@ -121,9 +191,15 @@ function InfoRow({
   )
 }
 
+/* -------------------------------------------------------------------------- */
+/* Handover Report Page                                                       */
+/* -------------------------------------------------------------------------- */
+
 export default function HandoverReportPage() {
   const { carId } = useParams<{ carId: string }>()
+
   const [searchParams] = useSearchParams()
+
   const locationState = useLocation()
 
   const contractState =
@@ -131,18 +207,22 @@ export default function HandoverReportPage() {
 
   const car = getCar(carId ?? '')
 
+  /* Report States */
   const [report, setReport] = useState<HandoverData | null>(null)
 
-const [displayedReport, setDisplayedReport] =
-  useState<HandoverData | null>(null)
+  const [displayedReport, setDisplayedReport] =
+    useState<HandoverData | null>(null)
 
-const [integrity, setIntegrity] =
-  useState<IntegrityState | null>(null)
+  /* Integrity States */
+  const [integrity, setIntegrity] =
+    useState<IntegrityState | null>(null)
 
-const [integrityBusy, setIntegrityBusy] = useState(false)
+  const [integrityBusy, setIntegrityBusy] = useState(false)
 
+  /* Booking Information */
   const from = searchParams.get('from') || ''
   const to = searchParams.get('to') || ''
+
   const city = searchParams.get('city') || copy.home.cityValue
 
   const contractNumber =
@@ -154,6 +234,7 @@ const [integrityBusy, setIntegrityBusy] = useState(false)
   const contractUrl =
     `/renter/contract/${carId}?${searchParams.toString()}`
 
+  /* Car Validation */
   if (!car) {
     return (
       <div className="container-page py-10">
@@ -174,12 +255,12 @@ const [integrityBusy, setIntegrityBusy] = useState(false)
     )
   }
 
-  const contractApproved =
-    Boolean(
-      contractState?.renterApproved &&
+  /* Contract Approval Validation */
+  const contractApproved = Boolean(
+    contractState?.renterApproved &&
       contractState?.officeApproved &&
-      contractState?.renter?.fullName
-    )
+      contractState?.renter?.fullName,
+  )
 
   if (!contractApproved) {
     return (
@@ -204,147 +285,228 @@ const [integrityBusy, setIntegrityBusy] = useState(false)
     )
   }
 
-  
-const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault()
+  /* ------------------------------------------------------------------------ */
+  /* Submit Handover Form                                                     */
+  /* ------------------------------------------------------------------------ */
 
-  const formData = new FormData(event.currentTarget)
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault()
 
-  const files = formData
-    .getAll('vehiclePhotos')
-    .filter(
-      (value): value is File =>
-        value instanceof File && value.size > 0,
-    )
+    const formData = new FormData(event.currentTarget)
 
-  if (files.length === 0) return
+    /* Validate the ten required photos */
 
-  setIntegrityBusy(true)
+    const selectedPhotos: {
+      slot: (typeof handoverPhotoSlots)[number]
+      file: File
+    }[] = []
 
-  try {
-    // حساب بصمة مستقلة لكل صورة من محتواها الأصلي
-    const photoHashes = await Promise.all(
-      files.map(async (file) =>
-        sha256Hex(await file.arrayBuffer()),
-      ),
-    )
+    for (const slot of handoverPhotoSlots) {
+      const value = formData.get(`photo_${slot.key}`)
 
-    // تجميع بيانات المحضر
-    const newReport: HandoverData = {
-      contractNumber,
-      carId: car.id,
-      carName: car.name,
-      renterName,
-      renterType: contractState?.renterType ?? 'local',
-      city,
-      createdAt: new Date().toISOString(),
-      odometer: String(formData.get('odometer') ?? ''),
-      fuel: String(formData.get('fuel') ?? ''),
-      dateTime: String(formData.get('dateTime') ?? ''),
-      location: String(formData.get('location') ?? ''),
-      damages: String(formData.get('damages') ?? ''),
-      notes: String(formData.get('notes') ?? ''),
-      photos: files.map((file) => file.name),
-      photoHashes,
+      if (!(value instanceof File) || value.size === 0) {
+        window.alert(copy.handoverReport.allPhotosRequired)
+        return
+      }
+
+      selectedPhotos.push({
+        slot,
+        file: value,
+      })
     }
 
-    // حساب البصمة الشاملة للمحضر
-    const reportHash = await sha256Hex(
-      canonicalize(newReport),
-    )
+    /* Validate Web Crypto */
 
-    // حفظ النسخة الأصلية داخل ذاكرة الديمو
-    setReport(newReport)
-    setDisplayedReport(newReport)
+    if (
+      typeof crypto === 'undefined' ||
+      !crypto.subtle
+    ) {
+      window.alert(
+        'تعذر إنشاء البصمة الرقمية. تأكدي من تشغيل المشروع عبر localhost أو HTTPS.',
+      )
+      return
+    }
+
+    setIntegrityBusy(true)
+
+    try {
+      /* Calculate SHA-256 for each photo */
+
+      const photosWithHashes: HandoverPhoto[] =
+        await Promise.all(
+          selectedPhotos.map(async ({ slot, file }) => ({
+            key: slot.key,
+            label: slot.title,
+            fileName: file.name,
+            sha256: await sha256Hex(
+              await file.arrayBuffer(),
+            ),
+          })),
+        )
+
+      /* Build the report */
+
+      const newReport: HandoverData = {
+        contractNumber,
+        carId: car.id,
+        carName: car.name,
+        renterName,
+        renterType: contractState?.renterType ?? 'local',
+        city,
+        createdAt: new Date().toISOString(),
+
+        odometer: String(
+          formData.get('odometer') ?? '',
+        ),
+
+        fuel: String(
+          formData.get('fuel') ?? '',
+        ),
+
+        dateTime: String(
+          formData.get('dateTime') ?? '',
+        ),
+
+        location: String(
+          formData.get('location') ?? '',
+        ),
+
+        damages: String(
+          formData.get('damages') ?? '',
+        ),
+
+        notes: String(
+          formData.get('notes') ?? '',
+        ),
+
+        photos: photosWithHashes,
+      }
+
+      /* Calculate the overall report hash */
+
+      const reportHash = await sha256Hex(
+        canonicalize(newReport),
+      )
+
+      /* Save original and displayed demo reports */
+
+      setReport(newReport)
+
+      setDisplayedReport(newReport)
+
+      setIntegrity({
+        originalHash: reportHash,
+        currentHash: reportHash,
+        isValid: true,
+      })
+    } catch (error) {
+      console.error(
+        'Failed to generate report hash:',
+        error,
+      )
+
+      window.alert(
+        'تعذر إنشاء البصمة الرقمية. تأكدي من تشغيل المشروع عبر localhost أو HTTPS.',
+      )
+    } finally {
+      setIntegrityBusy(false)
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Verify Integrity                                                         */
+  /* ------------------------------------------------------------------------ */
+
+  const verifyIntegrity = async () => {
+    if (!report || !integrity) return
+
+    const candidate = displayedReport ?? report
+
+    setIntegrityBusy(true)
+
+    try {
+      const currentHash = await sha256Hex(
+        canonicalize(candidate),
+      )
+
+      setIntegrity((previous) =>
+        previous
+          ? {
+              ...previous,
+              currentHash,
+              isValid:
+                currentHash === previous.originalHash,
+            }
+          : previous,
+      )
+    } finally {
+      setIntegrityBusy(false)
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Simulate Tampering                                                       */
+  /* ------------------------------------------------------------------------ */
+
+  const simulateTampering = async () => {
+    if (!report || !integrity) return
+
+    const current = displayedReport ?? report
+
+    const modifiedReport: HandoverData = {
+      ...current,
+      odometer: String(
+        Number(current.odometer) + 1000,
+      ),
+    }
+
+    setIntegrityBusy(true)
+
+    try {
+      const modifiedHash = await sha256Hex(
+        canonicalize(modifiedReport),
+      )
+
+      setDisplayedReport(modifiedReport)
+
+      setIntegrity((previous) =>
+        previous
+          ? {
+              ...previous,
+              currentHash: modifiedHash,
+              isValid:
+                modifiedHash === previous.originalHash,
+            }
+          : previous,
+      )
+    } finally {
+      setIntegrityBusy(false)
+    }
+  }
+
+  /* ------------------------------------------------------------------------ */
+  /* Restore Original Report                                                 */
+  /* ------------------------------------------------------------------------ */
+
+  const restoreOriginal = () => {
+    if (!report || !integrity) return
+
+    setDisplayedReport(report)
 
     setIntegrity({
-      originalHash: reportHash,
-      currentHash: reportHash,
+      originalHash: integrity.originalHash,
+      currentHash: integrity.originalHash,
       isValid: true,
     })
-  } catch (error) {
-    console.error('Failed to generate report hash:', error)
-    window.alert('تعذر إنشاء البصمة الرقمية. تأكدي من تشغيل المشروع عبر localhost أو HTTPS.')
-  } finally {
-    setIntegrityBusy(false)
-  }
-}
-
-
-const verifyIntegrity = async () => {
-  if (!report || !integrity) return
-
-  const candidate = displayedReport ?? report
-
-  setIntegrityBusy(true)
-
-  try {
-    const currentHash = await sha256Hex(
-      canonicalize(candidate),
-    )
-
-    setIntegrity((previous) =>
-      previous
-        ? {
-            ...previous,
-            currentHash,
-            isValid: currentHash === previous.originalHash,
-          }
-        : previous,
-    )
-  } finally {
-    setIntegrityBusy(false)
-  }
-}
-
-const simulateTampering = async () => {
-  if (!report || !integrity) return
-
-  const current = displayedReport ?? report
-
-  // تعديل تجريبي لقراءة العداد
-  const modifiedReport: HandoverData = {
-    ...current,
-    odometer: String(Number(current.odometer) + 1000),
   }
 
-  setIntegrityBusy(true)
+  const visibleReport = displayedReport ?? report
 
-  try {
-    const modifiedHash = await sha256Hex(
-      canonicalize(modifiedReport),
-    )
-
-    setDisplayedReport(modifiedReport)
-
-    setIntegrity((previous) =>
-      previous
-        ? {
-            ...previous,
-            currentHash: modifiedHash,
-            isValid: modifiedHash === previous.originalHash,
-          }
-        : previous,
-    )
-  } finally {
-    setIntegrityBusy(false)
-  }
-}
-
-const restoreOriginal = () => {
-  if (!report || !integrity) return
-
-  setDisplayedReport(report)
-
-  setIntegrity({
-    originalHash: integrity.originalHash,
-    currentHash: integrity.originalHash,
-    isValid: true,
-  })
-}
-
-const visibleReport = displayedReport ?? report
-
+  /* ------------------------------------------------------------------------ */
+  /* Fuel Label                                                               */
+  /* ------------------------------------------------------------------------ */
 
   const fuelLabel = (fuel: string) => {
     const labels: Record<string, string> = {
@@ -358,12 +520,20 @@ const visibleReport = displayedReport ?? report
     return labels[fuel] || fuel
   }
 
+  /* ======================================================================== */
+  /* Page UI                                                                  */
+  /* ======================================================================== */
+
   return (
     <div className="container-page space-y-7 py-7 sm:space-y-9 sm:py-9 lg:py-10">
 
-      {/* Heading */}
+      {/* ------------------------------------------------------------------ */}
+      {/* Heading                                                            */}
+      {/* ------------------------------------------------------------------ */}
+
       <Reveal>
         <div className="flex flex-wrap items-start justify-between gap-4">
+
           <div>
             <p className="label text-olive">
               {copy.handoverReport.eyebrow}
@@ -383,129 +553,237 @@ const visibleReport = displayedReport ?? report
             state={contractState}
             className="inline-flex items-center gap-2 text-sm font-medium text-sage transition-colors hover:text-copper"
           >
-            <ArrowLeft aria-hidden="true" className="size-4" />
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-4"
+            />
+
             {copy.handoverReport.backToContract}
           </Link>
+
         </div>
       </Reveal>
 
-      {/* Booking information */}
+      {/* ------------------------------------------------------------------ */}
+      {/* Booking Information                                                */}
+      {/* ------------------------------------------------------------------ */}
+
       <Reveal delay={0.04}>
         <section className="rounded-2xl border border-stone/80 bg-linen p-5 sm:p-6">
+
           <div className="flex items-center gap-3">
+
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand text-sage">
-              <CarFront aria-hidden="true" className="size-5" />
+              <CarFront
+                aria-hidden="true"
+                className="size-5"
+              />
             </span>
 
             <div>
               <p className="text-xs text-olive">
                 {copy.handoverReport.bookingInfo}
               </p>
+
               <h2 className="mt-1 text-base font-semibold text-ink">
                 {car.name}
               </h2>
             </div>
+
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
+
             <InfoRow
               label={copy.handoverReport.contractNumber}
               value={contractNumber}
             />
+
             <InfoRow
               label={copy.handoverReport.renterName}
               value={renterName}
             />
+
             <InfoRow
               label={copy.handoverReport.office}
               value={car.office}
             />
+
             <InfoRow
               label={copy.home.city}
               value={city}
             />
+
           </div>
 
           {from && to && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-olive">
-              <Clock3 aria-hidden="true" className="size-4" />
+
+              <Clock3
+                aria-hidden="true"
+                className="size-4"
+              />
+
               <span>
                 {fmtDate(`${from}T12:00:00`)} –{' '}
                 {fmtDate(`${to}T12:00:00`)}
               </span>
+
             </div>
           )}
+
         </section>
       </Reveal>
 
-      {/* Handover form */}
+      {/* ================================================================== */}
+      {/* Handover Form                                                      */}
+      {/* ================================================================== */}
+
       <Reveal delay={0.08}>
         <form
           onSubmit={handleSubmit}
           className="space-y-6"
         >
 
-          {/* Vehicle photos */}
+          {/* -------------------------------------------------------------- */}
+          {/* Vehicle Photo Checklist                                        */}
+          {/* -------------------------------------------------------------- */}
+
           <section className="rounded-[1.5rem] border border-stone/80 bg-linen p-5 paper-shadow sm:p-7">
+
             <div className="flex items-center gap-3">
+
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand text-sage">
-                <Camera aria-hidden="true" className="size-5" />
+                <Camera
+                  aria-hidden="true"
+                  className="size-5"
+                />
               </span>
 
               <div>
                 <p className="label text-olive">
                   {copy.handoverReport.photosTitle}
                 </p>
+
                 <h2 className="display mt-1 text-2xl text-ink">
-                  {copy.handoverReport.photosTitle}
+                  {copy.handoverReport.photoChecklistTitle}
                 </h2>
               </div>
+
             </div>
 
             <p className="mt-4 text-sm leading-7 text-olive">
-              {copy.handoverReport.photosDescription}
+              {copy.handoverReport.photoChecklistDescription}
             </p>
 
-            <label className="mt-5 block text-sm font-medium text-ink">
-              {copy.handoverReport.photosLabel}
+            {/* Ten Required Photo Uploads */}
 
-              <input
-                type="file"
-                name="vehiclePhotos"
-                accept="image/*"
-                multiple
-                required
-                className="mt-2 block w-full rounded-xl border border-stone bg-ivory p-3 text-xs text-olive file:me-3 file:rounded-lg file:border-0 file:bg-sand file:px-3 file:py-2 file:text-xs file:font-medium file:text-forest"
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+              {handoverPhotoSlots.map((slot, index) => (
+                <div
+                  key={slot.key}
+                  className="rounded-2xl border border-stone/70 bg-ivory p-4 transition-colors hover:border-sage/60"
+                >
+
+                  {/* Photo Slot Heading */}
+
+                  <div className="flex items-start gap-3">
+
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sand text-sm font-semibold text-forest">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+
+                      <h3 className="text-sm font-semibold text-ink">
+                        {slot.title}
+                      </h3>
+
+                      <p className="mt-2 text-xs leading-6 text-olive">
+                        {slot.hint}
+                      </p>
+
+                    </div>
+
+                  </div>
+
+                  {/* Photo Upload Input */}
+
+                  <label className="mt-4 block text-xs font-medium text-ink">
+
+                    {copy.handoverReport.photoUploadLabel}
+
+                    <input
+                      type="file"
+                      name={`photo_${slot.key}`}
+                      accept="image/*"
+                      capture="environment"
+                      required
+                      className="mt-2 block w-full rounded-xl border border-stone bg-white p-3 text-xs text-olive file:me-2 file:rounded-lg file:border-0 file:bg-sand file:px-3 file:py-2 file:text-xs file:font-medium file:text-forest"
+                    />
+
+                  </label>
+
+                </div>
+              ))}
+
+            </div>
+
+            {/* Photos Notice */}
+
+            <div className="mt-5 flex items-start gap-3 rounded-xl border border-copper/20 bg-copper/5 p-4">
+
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-copper"
               />
 
-              <span className="mt-2 block text-xs font-normal text-olive">
+              <p className="text-xs leading-6 text-ink/75">
                 {copy.handoverReport.photosHint}
-              </span>
-            </label>
+              </p>
+
+            </div>
+
           </section>
 
-          {/* Odometer and fuel */}
+          {/* -------------------------------------------------------------- */}
+          {/* Odometer and Fuel                                               */}
+          {/* -------------------------------------------------------------- */}
+
           <section className="rounded-[1.5rem] border border-stone/80 bg-linen p-5 paper-shadow sm:p-7">
+
             <div className="flex items-center gap-3">
+
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand text-sage">
-                <Gauge aria-hidden="true" className="size-5" />
+                <Gauge
+                  aria-hidden="true"
+                  className="size-5"
+                />
               </span>
 
               <div>
                 <p className="label text-olive">
                   {copy.handoverReport.odometerTitle}
                 </p>
+
                 <h2 className="display mt-1 text-2xl text-ink">
                   {copy.handoverReport.odometerTitle}
                 </h2>
               </div>
+
             </div>
 
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
+
+              {/* Odometer */}
+
               <label className="block text-sm font-medium text-ink">
+
                 {copy.handoverReport.odometerLabel}
 
                 <div className="mt-2 flex h-12 items-center rounded-xl border border-stone bg-ivory px-4 focus-within:border-sage focus-within:ring-2 focus-within:ring-sage/10">
+
                   <input
                     type="number"
                     name="odometer"
@@ -519,67 +797,98 @@ const visibleReport = displayedReport ?? report
                   <span className="text-xs text-olive">
                     {copy.handoverReport.odometerUnit}
                   </span>
+
                 </div>
+
               </label>
 
+              {/* Fuel */}
+
               <label className="block text-sm font-medium text-ink">
+
                 {copy.handoverReport.fuelLabel}
 
                 <div className="relative mt-2">
+
                   <select
                     name="fuel"
                     required
                     defaultValue=""
                     className="h-12 w-full appearance-none rounded-xl border border-stone bg-ivory px-4 text-sm text-ink outline-none focus:border-sage focus:ring-2 focus:ring-sage/10"
                   >
+
                     <option value="" disabled>
                       {copy.handoverReport.selectFuel}
                     </option>
+
                     <option value="0">
                       {copy.handoverReport.fuelEmpty}
                     </option>
+
                     <option value="25">
                       {copy.handoverReport.fuelQuarter}
                     </option>
+
                     <option value="50">
                       {copy.handoverReport.fuelHalf}
                     </option>
+
                     <option value="75">
                       {copy.handoverReport.fuelThreeQuarters}
                     </option>
+
                     <option value="100">
                       {copy.handoverReport.fuelFull}
                     </option>
+
                   </select>
 
                   <Fuel
                     aria-hidden="true"
                     className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-olive"
                   />
+
                 </div>
+
               </label>
+
             </div>
+
           </section>
 
-          {/* Date and location */}
+          {/* -------------------------------------------------------------- */}
+          {/* Date and Location                                               */}
+          {/* -------------------------------------------------------------- */}
+
           <section className="rounded-[1.5rem] border border-stone/80 bg-linen p-5 paper-shadow sm:p-7">
+
             <div className="flex items-center gap-3">
+
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sand text-sage">
-                <MapPin aria-hidden="true" className="size-5" />
+                <MapPin
+                  aria-hidden="true"
+                  className="size-5"
+                />
               </span>
 
               <div>
                 <p className="label text-olive">
                   {copy.handoverReport.dateTimeTitle}
                 </p>
+
                 <h2 className="display mt-1 text-2xl text-ink">
                   {copy.handoverReport.dateTimeTitle}
                 </h2>
               </div>
+
             </div>
 
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
+
+              {/* Date and Time */}
+
               <label className="block text-sm font-medium text-ink">
+
                 {copy.handoverReport.dateTimeLabel}
 
                 <input
@@ -589,9 +898,13 @@ const visibleReport = displayedReport ?? report
                   defaultValue={localDateTimeValue()}
                   className="mt-2 h-12 w-full rounded-xl border border-stone bg-ivory px-4 text-sm text-ink outline-none focus:border-sage focus:ring-2 focus:ring-sage/10"
                 />
+
               </label>
 
+              {/* Location */}
+
               <label className="block text-sm font-medium text-ink">
+
                 {copy.handoverReport.locationLabel}
 
                 <input
@@ -605,32 +918,48 @@ const visibleReport = displayedReport ?? report
                 <span className="mt-2 block text-xs font-normal text-olive">
                   {copy.handoverReport.locationHint}
                 </span>
+
               </label>
+
             </div>
+
           </section>
 
-          {/* Existing damages */}
+          {/* -------------------------------------------------------------- */}
+          {/* Existing Damages and Notes                                      */}
+          {/* -------------------------------------------------------------- */}
+
           <section className="rounded-[1.5rem] border border-stone/80 bg-linen p-5 paper-shadow sm:p-7">
+
             <div className="flex items-center gap-3">
+
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-copper/10 text-copper">
-                <AlertTriangle aria-hidden="true" className="size-5" />
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="size-5"
+                />
               </span>
 
               <div>
                 <p className="label text-olive">
                   {copy.handoverReport.damagesTitle}
                 </p>
+
                 <h2 className="display mt-1 text-2xl text-ink">
                   {copy.handoverReport.damagesTitle}
                 </h2>
               </div>
+
             </div>
 
             <p className="mt-3 text-sm leading-7 text-olive">
               {copy.handoverReport.damagesDescription}
             </p>
 
+            {/* Damages */}
+
             <label className="mt-5 block text-sm font-medium text-ink">
+
               {copy.handoverReport.damagesLabel}
 
               <textarea
@@ -639,9 +968,13 @@ const visibleReport = displayedReport ?? report
                 placeholder={copy.handoverReport.damagesPlaceholder}
                 className="mt-2 w-full resize-y rounded-xl border border-stone bg-ivory p-4 text-sm leading-7 text-ink outline-none placeholder:text-olive/60 focus:border-sage focus:ring-2 focus:ring-sage/10"
               />
+
             </label>
 
+            {/* Notes */}
+
             <label className="mt-5 block text-sm font-medium text-ink">
+
               {copy.handoverReport.notesLabel}
 
               <textarea
@@ -650,18 +983,26 @@ const visibleReport = displayedReport ?? report
                 placeholder={copy.handoverReport.notesPlaceholder}
                 className="mt-2 w-full resize-y rounded-xl border border-stone bg-ivory p-4 text-sm leading-7 text-ink outline-none placeholder:text-olive/60 focus:border-sage focus:ring-2 focus:ring-sage/10"
               />
+
             </label>
+
           </section>
 
-          {/* Important notice */}
+          {/* -------------------------------------------------------------- */}
+          {/* Important Notice                                                */}
+          {/* -------------------------------------------------------------- */}
+
           <section className="flex items-start gap-3 rounded-xl border border-copper/20 bg-copper/5 p-4">
+
             <AlertTriangle
               aria-hidden="true"
               className="mt-0.5 size-5 shrink-0 text-copper"
             />
+
             <p className="text-xs leading-6 text-ink/75">
               {copy.handoverReport.approvalNote}
             </p>
+
           </section>
 
           <section className="rounded-xl bg-sand/60 p-4">
@@ -670,220 +1011,309 @@ const visibleReport = displayedReport ?? report
             </p>
           </section>
 
+          {/* Submit Button */}
+
           <Button
             type="submit"
             size="lg"
+            disabled={integrityBusy}
             className="w-full justify-center"
           >
             {copy.handoverReport.submit}
-            <ArrowLeft aria-hidden="true" className="size-4" />
+
+            <ArrowLeft
+              aria-hidden="true"
+              className="size-4"
+            />
           </Button>
+
         </form>
       </Reveal>
 
-      {/* Handover report preview */}
-      {report && visibleReport && integrity &&(
+      {/* ================================================================== */}
+      {/* Handover Report Preview                                            */}
+      {/* ================================================================== */}
+
+      {report && visibleReport && integrity && (
         <Reveal>
+
           <section className="rounded-[1.5rem] border border-sage/30 bg-linen p-5 paper-shadow sm:p-7">
+
+            {/* Report Heading */}
+
             <div className="flex items-center gap-3">
+
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sage/10 text-sage">
-                <CheckCircle2 aria-hidden="true" className="size-6" />
+                <CheckCircle2
+                  aria-hidden="true"
+                  className="size-6"
+                />
               </span>
 
               <div>
                 <p className="label text-sage">
                   {copy.handoverReport.reportCreated}
                 </p>
+
                 <h2 className="display mt-1 text-2xl text-ink">
                   {copy.handoverReport.reportSummary}
                 </h2>
               </div>
+
             </div>
+
+            {/* Report Information */}
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
+
               <InfoRow
-  label={copy.handoverReport.odometer}
-  value={`${visibleReport.odometer} ${copy.handoverReport.odometerUnit}`}
-/>
+                label={copy.handoverReport.odometer}
+                value={`${visibleReport.odometer} ${copy.handoverReport.odometerUnit}`}
+              />
 
-<InfoRow
-  label={copy.handoverReport.fuel}
-  value={fuelLabel(visibleReport.fuel)}
-/>
+              <InfoRow
+                label={copy.handoverReport.fuel}
+                value={fuelLabel(visibleReport.fuel)}
+              />
 
-<InfoRow
-  label={copy.handoverReport.dateTime}
-  value={new Date(visibleReport.dateTime).toLocaleString('ar-SY')}
-/>
+              <InfoRow
+                label={copy.handoverReport.dateTime}
+                value={new Date(
+                  visibleReport.dateTime,
+                ).toLocaleString('ar-SY')}
+              />
 
-<InfoRow
-  label={copy.handoverReport.location}
-  value={visibleReport.location}
-/>
+              <InfoRow
+                label={copy.handoverReport.location}
+                value={visibleReport.location}
+              />
 
-<InfoRow
-  label={copy.handoverReport.photoCount}
-  value={`${visibleReport.photos.length} ${copy.handoverReport.photos}`}
-/>
+              <InfoRow
+                label={copy.handoverReport.photoCount}
+                value={`${visibleReport.photos.length} ${copy.handoverReport.photos}`}
+              />
+
             </div>
 
+            {/* Existing Damages */}
+
             <div className="mt-5 rounded-xl bg-ivory p-4">
+
               <h3 className="text-sm font-semibold text-ink">
                 {copy.handoverReport.existingDamages}
               </h3>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-olive">
-                {report.damages || copy.handoverReport.noDamages}
+                {visibleReport.damages ||
+                  copy.handoverReport.noDamages}
               </p>
+
             </div>
 
+            {/* Additional Notes */}
+
             <div className="mt-4 rounded-xl bg-ivory p-4">
+
               <h3 className="text-sm font-semibold text-ink">
                 {copy.handoverReport.notes}
               </h3>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-olive">
-                {report.notes || copy.handoverReport.noNotes}
+                {visibleReport.notes ||
+                  copy.handoverReport.noNotes}
               </p>
+
             </div>
 
+            {/* ---------------------------------------------------------- */}
+            {/* Digital Integrity Verification                             */}
+            {/* ---------------------------------------------------------- */}
 
-{/* Digital Integrity Verification */}
-<section className="mt-6 rounded-[1.5rem] border border-stone/80 bg-ivory p-5 sm:p-6">
+            <section className="mt-6 rounded-[1.5rem] border border-stone/80 bg-ivory p-5 sm:p-6">
 
-  <div className="flex flex-wrap items-center justify-between gap-3">
-    <div className="flex items-center gap-3">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-sand text-sage">
-        <ShieldCheck aria-hidden="true" className="size-6" />
-      </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
 
-      <div>
-        <p className="label text-olive">SHA-256</p>
-        <h3 className="display mt-1 text-xl text-ink">
-          {copy.handoverReport.integrityTitle}
-        </h3>
-      </div>
-    </div>
+                <div className="flex items-center gap-3">
 
-    <span
-      className={`rounded-full px-3 py-2 text-xs font-semibold ${
-        integrity.isValid
-          ? 'bg-sage/10 text-sage'
-          : 'bg-copper/10 text-copper'
-      }`}
-    >
-      {integrity.isValid
-        ? copy.handoverReport.integrityValid
-        : copy.handoverReport.integrityTampered}
-    </span>
-  </div>
+                  <span className="flex size-11 items-center justify-center rounded-xl bg-sand text-sage">
+                    <ShieldCheck
+                      aria-hidden="true"
+                      className="size-6"
+                    />
+                  </span>
 
-  <p className="mt-4 text-sm leading-7 text-olive">
-    {copy.handoverReport.integrityDescription}
-  </p>
+                  <div>
+                    <p className="label text-olive">
+                      SHA-256
+                    </p>
 
-  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-    <InfoRow
-      label={copy.handoverReport.hashAlgorithm}
-      value="SHA-256"
-    />
+                    <h3 className="display mt-1 text-xl text-ink">
+                      {copy.handoverReport.integrityTitle}
+                    </h3>
+                  </div>
 
-    <InfoRow
-      label={copy.handoverReport.hashCreatedAt}
-      value={new Date(report.createdAt).toLocaleString('ar-SY')}
-    />
-  </div>
+                </div>
 
-  <div className="mt-4 space-y-3">
-    <div className="rounded-xl border border-stone/60 bg-linen p-4">
-      <p className="text-xs text-olive">
-        {copy.handoverReport.originalHash}
-      </p>
-      <code className="mt-2 block break-all text-xs leading-6 text-ink">
-        {integrity.originalHash}
-      </code>
-    </div>
+                <span
+                  className={`rounded-full px-3 py-2 text-xs font-semibold ${
+                    integrity.isValid
+                      ? 'bg-sage/10 text-sage'
+                      : 'bg-copper/10 text-copper'
+                  }`}
+                >
+                  {integrity.isValid
+                    ? copy.handoverReport.integrityValid
+                    : copy.handoverReport.integrityTampered}
+                </span>
 
-    <div className="rounded-xl border border-stone/60 bg-linen p-4">
-      <p className="text-xs text-olive">
-        {copy.handoverReport.currentHash}
-      </p>
-      <code className="mt-2 block break-all text-xs leading-6 text-ink">
-        {integrity.currentHash}
-      </code>
-    </div>
-  </div>
+              </div>
 
-  <div className="mt-5">
-    <h4 className="text-sm font-semibold text-ink">
-      {copy.handoverReport.photoHashesTitle}
-    </h4>
+              <p className="mt-4 text-sm leading-7 text-olive">
+                {copy.handoverReport.integrityDescription}
+              </p>
 
-    <div className="mt-3 space-y-3">
-      {report.photos.map((photo, index) => (
-        <div
-          key={`${photo}-${index}`}
-          className="rounded-xl bg-linen p-4"
-        >
-          <p className="text-xs font-medium text-ink">
-            {copy.handoverReport.photo} {index + 1}: {photo}
-          </p>
+              {/* Hash Information */}
 
-          <code className="mt-2 block break-all text-[0.68rem] leading-5 text-olive">
-            {report.photoHashes[index]}
-          </code>
-        </div>
-      ))}
-    </div>
-  </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
 
-  <div className="mt-5 flex flex-wrap gap-3">
-    <Button
-      type="button"
-      size="lg"
-      disabled={integrityBusy}
-      onClick={verifyIntegrity}
-    >
-      {copy.handoverReport.verifyIntegrity}
-    </Button>
+                <InfoRow
+                  label={copy.handoverReport.hashAlgorithm}
+                  value="SHA-256"
+                />
 
-    <Button
-      type="button"
-      variant="outline"
-      size="lg"
-      disabled={integrityBusy}
-      onClick={simulateTampering}
-    >
-      {copy.handoverReport.simulateTampering}
-    </Button>
+                <InfoRow
+                  label={copy.handoverReport.hashCreatedAt}
+                  value={new Date(
+                    report.createdAt,
+                  ).toLocaleString('ar-SY')}
+                />
 
-    {!integrity.isValid && (
-      <Button
-        type="button"
-        variant="light"
-        size="lg"
-        disabled={integrityBusy}
-        onClick={restoreOriginal}
-      >
-        {copy.handoverReport.restoreOriginal}
-      </Button>
-    )}
-  </div>
+              </div>
 
-  <div className="mt-5 rounded-xl bg-sand/60 p-4">
-    <p className="text-xs leading-6 text-olive">
-      {copy.handoverReport.integrityDemoNote}
-    </p>
-  </div>
-</section>
+              {/* Original Hash */}
 
+              <div className="mt-4 space-y-3">
 
-                        <p className="mt-5 text-xs leading-6 text-olive">
+                <div className="rounded-xl border border-stone/60 bg-linen p-4">
+
+                  <p className="text-xs text-olive">
+                    {copy.handoverReport.originalHash}
+                  </p>
+
+                  <code className="mt-2 block break-all text-xs leading-6 text-ink">
+                    {integrity.originalHash}
+                  </code>
+
+                </div>
+
+                {/* Current Hash */}
+
+                <div className="rounded-xl border border-stone/60 bg-linen p-4">
+
+                  <p className="text-xs text-olive">
+                    {copy.handoverReport.currentHash}
+                  </p>
+
+                  <code className="mt-2 block break-all text-xs leading-6 text-ink">
+                    {integrity.currentHash}
+                  </code>
+
+                </div>
+
+              </div>
+
+              {/* Individual Photo Hashes */}
+
+              <div className="mt-5">
+
+                <h4 className="text-sm font-semibold text-ink">
+                  {copy.handoverReport.photoHashesTitle}
+                </h4>
+
+                <div className="mt-3 space-y-3">
+
+                  {visibleReport.photos.map((photo) => (
+                    <div
+                      key={photo.key}
+                      className="rounded-xl bg-linen p-4"
+                    >
+
+                      <p className="text-sm font-semibold text-ink">
+                        {photo.label}
+                      </p>
+
+                      <p className="mt-2 text-xs text-olive">
+                        {photo.fileName}
+                      </p>
+
+                      <code className="mt-3 block break-all text-[0.68rem] leading-5 text-olive">
+                        SHA-256: {photo.sha256}
+                      </code>
+
+                    </div>
+                  ))}
+
+                </div>
+
+              </div>
+
+              {/* Integrity Actions */}
+
+              <div className="mt-5 flex flex-wrap gap-3">
+
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={integrityBusy}
+                  onClick={verifyIntegrity}
+                >
+                  {copy.handoverReport.verifyIntegrity}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={integrityBusy}
+                  onClick={simulateTampering}
+                >
+                  {copy.handoverReport.simulateTampering}
+                </Button>
+
+                {!integrity.isValid && (
+                  <Button
+                    type="button"
+                    variant="light"
+                    size="lg"
+                    disabled={integrityBusy}
+                    onClick={restoreOriginal}
+                  >
+                    {copy.handoverReport.restoreOriginal}
+                  </Button>
+                )}
+
+              </div>
+
+              {/* Demo Notice */}
+
+              <div className="mt-5 rounded-xl bg-sand/60 p-4">
+                <p className="text-xs leading-6 text-olive">
+                  {copy.handoverReport.integrityDemoNote}
+                </p>
+              </div>
+
+            </section>
+
+            {/* Report Footer */}
+
+            <p className="mt-5 text-xs leading-6 text-olive">
               {copy.handoverReport.reportCreatedBody}
             </p>
 
             {/* Go to Return Report */}
+
             <div className="mt-6 flex justify-start">
+
               <ButtonLink
                 to={`/renter/return/${car.id}${
                   searchParams.toString()
@@ -898,14 +1328,18 @@ const visibleReport = displayedReport ?? report
                 className="w-full justify-center sm:w-auto"
               >
                 {copy.returnReport.goToReturn}
+
                 <ArrowLeft
                   aria-hidden="true"
                   className="size-4"
                 />
+
               </ButtonLink>
+
             </div>
 
           </section>
+
         </Reveal>
       )}
 
