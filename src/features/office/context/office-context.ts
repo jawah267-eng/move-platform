@@ -6,12 +6,16 @@ import type {
   HandoverInput,
   OfficeBookingCase,
   OfficeVehicle,
+  RentalOffice,
   ReturnInput,
   VehicleInput,
   VehicleStatus,
 } from '@/features/office/types/office.types'
 
 export type OfficeContextValue = {
+  /** The office linked to the signed-in profile, or null when not linked yet. */
+  office: RentalOffice | null
+  linked: boolean
   vehicles: OfficeVehicle[]
   branches: Branch[]
   bookings: OfficeBookingCase[]

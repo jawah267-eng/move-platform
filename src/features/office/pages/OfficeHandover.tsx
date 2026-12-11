@@ -9,7 +9,6 @@ import { InspectionForm } from '@/features/office/components/InspectionForm'
 import { OfficeError } from '@/features/office/components/OfficeNotice'
 import { Skeleton } from '@/features/office/components/OfficeSkeleton'
 import { useOffice } from '@/features/office/context/office-context'
-import { mockOffice } from '@/features/office/data/mockOffice'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import { pick } from '@/features/office/lib/format'
 import type { HandoverInput } from '@/features/office/types/office.types'
@@ -41,7 +40,7 @@ export default function OfficeHandover() {
   const { lang } = useI18n()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { bookings, loading, error, reload, recordHandover } = useOffice()
+  const { bookings, loading, error, reload, recordHandover, office } = useOffice()
   // The booking turns active as soon as the handover is saved; this keeps the
   // "cannot be handed over" notice from flashing before the redirect.
   const [submitting, setSubmitting] = useState(false)
@@ -151,7 +150,7 @@ export default function OfficeHandover() {
         <InspectionForm
           kind="handover"
           onSubmit={handleSubmit}
-          defaultInspector={mockOffice.contactName}
+          defaultInspector={office?.contactName ?? ''}
           cancelTo={bookingPath}
         />
       </div>

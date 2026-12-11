@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -21,15 +21,24 @@ import {
 
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '../mockData'
+import { StoredImage } from '@/components/ui/StoredImage'
+import { STORAGE_BUCKETS, validateUploadFile } from '@/lib/storage'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { fmtDate } from '../format'
 import { rt as copy } from '../strings'
+import {
+  createInspectionReport,
+  fetchInspectionReport,
+} from '../rentalService'
+import type { InspectionReport } from '../types'
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
 /* -------------------------------------------------------------------------- */
 
 type HandoverNavigationState = {
+  bookingId?: string
   contractNumber?: string
   renter?: Record<string, string>
   renterType?: 'local' | 'foreign'
@@ -205,6 +214,8 @@ export default function HandoverReportPage() {
   const contractState =
     locationState.state as HandoverNavigationState | null
 
+  const { getCar, carsLoading, carsError, bookings } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId ?? '')
 
   /* Report States */
@@ -218,6 +229,39 @@ export default function HandoverReportPage() {
     useState<IntegrityState | null>(null)
 
   const [integrityBusy, setIntegrityBusy] = useState(false)
+
+  const bookingId =
+    contractState?.bookingId ??
+    bookings.find(
+      (booking) =>
+        booking.carId === carId &&
+        booking.status !== 'CANCELLED' &&
+        booking.status !== 'CLOSED',
+    )?.id
+  const [savedReport, setSavedReport] = useState<InspectionReport | null>(null)
+  const [savedReportLoaded, setSavedReportLoaded] = useState(false)
+  const [saveError, setSaveError] = useState('')
+
+  useEffect(() => {
+    if (!bookingId) {
+      setSavedReportLoaded(true)
+      return
+    }
+    let cancelled = false
+    fetchInspectionReport(bookingId, 'handover')
+      .then((existing) => {
+        if (!cancelled) setSavedReport(existing)
+      })
+      .catch(() => {
+        if (!cancelled) setSavedReport(null)
+      })
+      .finally(() => {
+        if (!cancelled) setSavedReportLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [bookingId])
 
   /* Booking Information */
   const from = searchParams.get('from') || ''
@@ -235,6 +279,9 @@ export default function HandoverReportPage() {
     `/renter/contract/${carId}?${searchParams.toString()}`
 
   /* Car Validation */
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10">
@@ -257,8 +304,8 @@ export default function HandoverReportPage() {
 
   /* Contract Approval Validation */
   const contractApproved = Boolean(
-    contractState?.renterApproved &&
-      contractState?.officeApproved &&
+    bookingId &&
+      contractState?.renterApproved &&
       contractState?.renter?.fullName,
   )
 
@@ -308,6 +355,16 @@ export default function HandoverReportPage() {
 
       if (!(value instanceof File) || value.size === 0) {
         window.alert(copy.handoverReport.allPhotosRequired)
+        return
+      }
+
+      const invalid = validateUploadFile(value, 'image')
+      if (invalid) {
+        window.alert(
+          invalid === 'file_too_large'
+            ? copy.common.photoTooLarge
+            : copy.common.unsupportedPhoto,
+        )
         return
       }
 
@@ -390,7 +447,7 @@ export default function HandoverReportPage() {
         canonicalize(newReport),
       )
 
-      /* Save original and displayed demo reports */
+      /* Save original and displayed reports */
 
       setReport(newReport)
 
@@ -401,11 +458,33 @@ export default function HandoverReportPage() {
         currentHash: reportHash,
         isValid: true,
       })
+
+      if (bookingId) {
+        const saved = await createInspectionReport({
+          bookingId,
+          kind: 'handover',
+          inspector: renterName,
+          mileage: Number(newReport.odometer) || 0,
+          energyLevel: Number(newReport.fuel) || 0,
+          inspectedAt: newReport.dateTime,
+          location: newReport.location,
+          damagesText: newReport.damages,
+          notes: newReport.notes,
+          // The File objects ride along for the storage upload; they stay
+          // out of newReport so the integrity hash shape is unchanged.
+          photos: photosWithHashes.map((photo, index) => ({
+            ...photo,
+            file: selectedPhotos[index].file,
+          })),
+        })
+        setSavedReport(saved)
+      }
     } catch (error) {
       console.error(
-        'Failed to generate report hash:',
+        'Failed to save handover report:',
         error,
       )
+      setSaveError(copy.common.saveError)
 
       window.alert(
         'تعذر إنشاء البصمة الرقمية. تأكدي من تشغيل المشروع عبر localhost أو HTTPS.',
@@ -503,6 +582,12 @@ export default function HandoverReportPage() {
   }
 
   const visibleReport = displayedReport ?? report
+
+  /* Stored photos from the saved report (threaded via savedReport so the
+     hashed local report shape — and its integrity check — stays intact). */
+  const savedImages = [...(savedReport?.images ?? [])].sort(
+    (a, b) => a.position - b.position,
+  )
 
   /* ------------------------------------------------------------------------ */
   /* Fuel Label                                                               */
@@ -640,6 +725,17 @@ export default function HandoverReportPage() {
       {/* ================================================================== */}
 
       <Reveal delay={0.08}>
+        {savedReportLoaded && (
+          <p role="status" className="rounded-xl border border-stone/70 bg-linen px-4 py-3 text-sm text-olive">
+            {savedReport
+              ? `${copy.common.inspectionSaved} ${new Date(savedReport.inspectedAt).toLocaleString('ar-SY')} · ${savedReport.mileage} ${copy.handoverReport.odometerUnit}`
+              : copy.common.noInspectionYet}
+          </p>
+        )}
+        {saveError && (
+          <p role="alert" className="text-sm text-clay">{saveError}</p>
+        )}
+
         <form
           onSubmit={handleSubmit}
           className="space-y-6"
@@ -717,9 +813,22 @@ export default function HandoverReportPage() {
                     <input
                       type="file"
                       name={`photo_${slot.key}`}
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       capture="environment"
                       required
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0]
+                        if (!file) return
+                        const invalid = validateUploadFile(file, 'image')
+                        if (invalid) {
+                          window.alert(
+                            invalid === 'file_too_large'
+                              ? copy.common.photoTooLarge
+                              : copy.common.unsupportedPhoto,
+                          )
+                          event.currentTarget.value = ''
+                        }
+                      }}
                       className="mt-2 block w-full rounded-xl border border-stone bg-white p-3 text-xs text-olive file:me-2 file:rounded-lg file:border-0 file:bg-sand file:px-3 file:py-2 file:text-xs file:font-medium file:text-forest"
                     />
 
@@ -1232,11 +1341,22 @@ export default function HandoverReportPage() {
 
                 <div className="mt-3 space-y-3">
 
-                  {visibleReport.photos.map((photo) => (
+                  {visibleReport.photos.map((photo, index) => (
                     <div
                       key={photo.key}
                       className="rounded-xl bg-linen p-4"
                     >
+
+                      {savedImages[index]?.storagePath &&
+                        savedImages[index].src ===
+                          `sha256:${photo.sha256}` && (
+                          <StoredImage
+                            bucket={STORAGE_BUCKETS.inspectionPhotos}
+                            path={savedImages[index].storagePath}
+                            alt={photo.label}
+                            className="mb-3 aspect-[4/3] w-full rounded-lg object-cover"
+                          />
+                        )}
 
                       <p className="text-sm font-semibold text-ink">
                         {photo.label}
@@ -1294,7 +1414,7 @@ export default function HandoverReportPage() {
 
               </div>
 
-              {/* Demo Notice */}
+              {/* Integrity note */}
 
               <div className="mt-5 rounded-xl bg-sand/60 p-4">
                 <p className="text-xs leading-6 text-olive">
@@ -1322,6 +1442,7 @@ export default function HandoverReportPage() {
                 }`}
                 state={{
                   ...(contractState ?? {}),
+                  bookingId,
                   handoverReport: report,
                 }}
                 size="lg"

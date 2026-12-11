@@ -290,8 +290,11 @@ export default function OfficeBookingDetails() {
               <Fact label={copy.fields.verification} value={<VerificationBadge verification={booking.renterVerification} />} />
               <Fact label={copy.fields.email} value={renter.email} ltr />
               <Fact label={copy.fields.phone} value={renter.phone} ltr />
-              <Fact label={copy.fields.licence} value={renter.licenceNumber} ltr />
-              <Fact label={copy.fields.memberSince} value={formatDate(renter.memberSince, lang)} />
+              <Fact label={copy.fields.licence} value={renter.licenceNumber || t.carDetails.notProvided} ltr />
+              <Fact
+                label={copy.fields.memberSince}
+                value={renter.memberSince ? formatDate(renter.memberSince, lang) : t.carDetails.notProvided}
+              />
             </dl>
           </SectionBlock>
 
@@ -341,7 +344,10 @@ export default function OfficeBookingDetails() {
                 }`}
                 ltr
               />
-              <Fact label={copy.fields.payment} value={t.status.payment[booking.paymentMethod]} />
+              <Fact
+                label={copy.fields.payment}
+                value={booking.paymentMethod ? t.status.payment[booking.paymentMethod] : t.carDetails.notProvided}
+              />
             </dl>
             <p className="mt-5 border-s-2 border-s-copper/40 bg-copper/[0.035] px-4 py-3 text-[12px] leading-relaxed text-ink/60">
               {copy.fields.insuranceNote}
@@ -351,11 +357,11 @@ export default function OfficeBookingDetails() {
           <SectionBlock label={copy.sections.insurance.label} title={copy.sections.insurance.title}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
               <Fact label={copy.fields.plan} value={t.status.plan[insurance.plan]} />
-              <Fact label={copy.fields.provider} value={insurance.provider} />
+              <Fact label={copy.fields.provider} value={insurance.provider || t.carDetails.notProvided} />
               <Fact label={copy.fields.coverage} value={copy.coverage[insurance.coverage]} />
               <Fact label={copy.fields.excess} value={formatCurrency(insurance.excess, lang)} ltr />
               <Fact label={copy.fields.insurancePrice} value={formatCurrency(insurance.dailyPrice, lang)} ltr />
-              <Fact label={copy.fields.contractNumber} value={booking.contractNumber} ltr />
+              <Fact label={copy.fields.contractNumber} value={booking.contractNumber || t.carDetails.notProvided} ltr />
             </dl>
             <InlineLink to={`${base}/contract`}>{copy.actions.contract}</InlineLink>
           </SectionBlock>

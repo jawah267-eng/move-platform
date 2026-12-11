@@ -4,7 +4,7 @@ import {
   type OfficeContextValue,
 } from '@/features/office/context/office-context'
 import { computeOfficeStats } from '@/features/office/lib/selectors'
-import { officeService } from '@/features/office/services/officeService'
+import { officeService, type OfficeData } from '@/features/office/services/officeService'
 import type {
   Branch,
   BranchInput,
@@ -17,11 +17,7 @@ import type {
 } from '@/features/office/types/office.types'
 
 function fetchAll() {
-  return Promise.all([
-    officeService.listVehicles(),
-    officeService.listBranches(),
-    officeService.listBookings(),
-  ])
+  return officeService.getOfficeData()
 }
 
 function upsert<T extends { id: string }>(list: T[], next: T): T[] {
@@ -31,6 +27,8 @@ function upsert<T extends { id: string }>(list: T[], next: T): T[] {
 }
 
 export function OfficeProvider({ children }: { children: ReactNode }) {
+  const [office, setOffice] = useState<OfficeData['office']>(null)
+  const [linked, setLinked] = useState(true)
   const [vehicles, setVehicles] = useState<OfficeVehicle[]>([])
   const [branches, setBranches] = useState<Branch[]>([])
   const [records, setRecords] = useState<OfficeBookingCase[]>([])
@@ -38,17 +36,14 @@ export function OfficeProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
-  const apply = useCallback(
-    ([nextVehicles, nextBranches, nextBookings]: Awaited<
-      ReturnType<typeof fetchAll>
-    >) => {
-      setVehicles(nextVehicles)
-      setBranches(nextBranches)
-      setRecords(nextBookings)
-      setNow(new Date())
-    },
-    [],
-  )
+  const apply = useCallback((data: OfficeData) => {
+    setOffice(data.office)
+    setLinked(data.linked)
+    setVehicles(data.vehicles)
+    setBranches(data.branches)
+    setRecords(data.bookings)
+    setNow(new Date())
+  }, [])
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -167,6 +162,8 @@ export function OfficeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<OfficeContextValue>(
     () => ({
+      office,
+      linked,
       vehicles,
       branches,
       bookings,
@@ -185,6 +182,8 @@ export function OfficeProvider({ children }: { children: ReactNode }) {
       recordReturn,
     }),
     [
+      office,
+      linked,
       vehicles,
       branches,
       bookings,

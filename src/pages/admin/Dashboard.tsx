@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import {
   BookingStatusPill,
   IdentityStatusPill,
@@ -51,6 +52,8 @@ export default function Dashboard() {
         <h2 className="font-display text-3xl text-forest">{t.platform.admin.dashboardTitle}</h2>
         <p className="mt-2 text-sm text-sage">{t.platform.admin.dashboardSubtitle}</p>
       </div>
+
+      <PlatformStatus />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map((stat) => {

@@ -24,7 +24,7 @@ export const officeAr: OfficeCopy = {
     contracts: 'العقود',
     backToSite: 'العودة إلى الموقع',
     signOut: 'تسجيل الخروج',
-    mockNotice: 'بيانات معاينة · تُحفظ التغييرات في هذا المتصفح فقط',
+    dataNotice: 'بيانات مباشرة · تُحفظ التغييرات في حساب مكتبك',
     skip: 'انتقل إلى محتوى المكتب',
   },
   common: {
@@ -39,6 +39,9 @@ export const officeAr: OfficeCopy = {
     close: 'إغلاق',
     back: 'رجوع',
     comingSoon: 'قريباً.',
+    unlinkedTitle: 'هذا الحساب غير مرتبط بمكتب بعد',
+    unlinkedBody:
+      'تسجيل دخولك يعمل، لكن لا يوجد مكتب تأجير مرتبط به، لذا لا يوجد أسطول أو حجوزات لعرضها. اطلب من مسؤول المنصة ربط حسابك بمكتبك، ثم أعد تحميل هذه الصفحة.',
   },
   status: {
     booking: {
@@ -63,6 +66,8 @@ export const officeAr: OfficeCopy = {
       sham_cash: 'شام كاش',
       bank_transfer: 'تحويل مصرفي',
       pay_at_office: 'الدفع في المكتب',
+      cash_on_pickup: 'نقداً عند الاستلام',
+      card: 'بطاقة',
     },
     plan: {
       basic: 'أساسي',
@@ -84,6 +89,7 @@ export const officeAr: OfficeCopy = {
     office_verification_required: 'أكمل التحقق من المكتب قبل تنفيذ عمليات التأجير.',
     vehicle_verification_required: 'يجب اجتياز فحوص تسجيل المركبة وتأمينها أولاً.',
     vehicle_in_use: 'لا يمكن إخفاء سيارة ضمن إيجار جارٍ أو تحويلها إلى الصيانة.',
+    office_not_linked: 'هذا الحساب غير مرتبط بمكتب بعد.',
     unknown: 'تعذر إتمام الإجراء. أعد المحاولة.',
   },
   validation: {
@@ -180,6 +186,14 @@ export const officeAr: OfficeCopy = {
     photo: {
       option: 'الصورة {n}',
       current: 'الصورة الحالية',
+      url: 'رابط الصورة',
+      urlHint: 'أو الصق رابطاً لصورة هذه السيارة',
+      empty: 'لا توجد صور للأسطول بعد. ارفع صورة أو الصق رابط صورة أدناه.',
+      upload: 'رفع صورة',
+      uploading: 'جارٍ الرفع…',
+      uploadError: 'تعذّر رفع الصورة. حاول مرة أخرى.',
+      unsupported: 'اختر صورة بصيغة JPEG أو PNG أو WebP.',
+      tooLarge: 'حجم هذه الصورة أكبر من 10 ميغابايت.',
     },
     form: {
       addTitle: 'إضافة سيارة',
@@ -524,6 +538,19 @@ export const officeAr: OfficeCopy = {
         third_party: 'ضد الغير',
       },
     },
+    approvals: {
+      label: 'الاعتمادات',
+      title: 'اعتمادات العقد',
+      empty: 'لا توجد اعتمادات مسجلة بعد.',
+      noContract: 'يُنشأ سجل العقد عند قبول الطلب.',
+      approve: 'الاعتماد كمكتب',
+      approving: 'جارٍ الاعتماد',
+      approvedToast: 'تم اعتماد العقد',
+      party: {
+        office: 'مكتب التأجير',
+        renter: 'المستأجر',
+      },
+    },
   },
   inspection: {
     summary: {
@@ -581,11 +608,13 @@ export const officeAr: OfficeCopy = {
       major: 'جسيم',
     },
     photos: {
-      hint: 'أضف صورة مؤقتة لكل زاوية. ستحل الصور الحقيقية محلها لاحقاً.',
-      groupLabel: 'إضافة صورة مؤقتة',
-      empty: 'لم تُضف صور بعد.',
+      hint: 'أضف صورة لكل زاوية فحصتها. تُرفع الصور كأدلة عند إرسال هذا التقرير.',
+      groupLabel: 'إضافة صورة فحص',
+      empty: 'لم تُضف صور بعد. اختر زاوية أعلاه لإضافة صورة.',
       remove: 'حذف الصورة: {name}',
       count: 'عدد الصور المضافة: {n}',
+      unsupported: 'اختر صورة بصيغة JPEG أو PNG أو WebP.',
+      tooLarge: 'حجم هذه الصورة أكبر من 10 ميغابايت.',
       slots: {
         front: 'الأمام',
         rear: 'الخلف',
@@ -778,7 +807,7 @@ export const officeAr: OfficeCopy = {
   verification: {
     title: 'التحقق من المكتب والأسطول',
     subtitle:
-      'قدّم سجلات وهمية للمكتب والمركبات لإجراء فحوص محاكاة. لا يتم الاتصال بأي جهة أو شركة تأمين خارجية.',
+      'قدّم سجلات مكتبك ومركباتك للمراجعة. تبقى العمليات مقفلة حتى اعتماد كل سجل.',
     officeSection: 'تسجيل المكتب',
     vehicleSection: 'تسجيل المركبة والتأمين',
     officeName: 'اسم المكتب المسجل',
@@ -798,8 +827,9 @@ export const officeAr: OfficeCopy = {
     approved: 'معتمد',
     locked: 'تبقى عمليات المركبة معطلة حتى اعتماد هذا السجل.',
     demoHint:
-      'في هذا العرض، رقم سجل المكتب CR-TEST-VALID-001. أرقام وثائق المركبات النموذجية تبدأ بـ POL- متبوعة بمعرّف المركبة.',
+      'أدخل التفاصيل كما تظهر تماماً في مستندات التسجيل والتأمين، وأرفق كل مستند.',
     required: 'أكمل الحقول المطلوبة وأرفق كل المستندات اللازمة.',
     fileHint: 'PDF أو صورة · بحد أقصى 10 ميغابايت',
+    viewDocument: 'عرض المستند',
   },
 }

@@ -107,7 +107,7 @@ export default function SearchPage() {
 
           <div className="mt-6 flex items-start gap-2 border-t border-stone/70 pt-5 text-xs leading-6 text-olive">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sage" />
-            <p>ستظهر لك السيارات التجريبية المسجلة حالياً في المنصة. تأكدي من توافر السيارة النهائي مع مكتب التأجير قبل تأكيد الحجز.</p>
+            <p>ستظهر لك السيارات المسجلة حالياً في المنصة. تأكدي من توافر السيارة النهائي مع مكتب التأجير قبل تأكيد الحجز.</p>
           </div>
         </section>
       </Reveal>

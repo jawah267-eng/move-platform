@@ -2,8 +2,7 @@
 
 A bilingual (Arabic-first) public website for AERA, a private self-drive car
 rental platform in Latakia, Syria. The site covers the brand story, how the
-rental process works, the rental agreement, and a preview sign-in / sign-up
-flow. A scoped internal dispute-resolution preview sits alongside the public
+rental process works, the rental agreement, and sign-in / sign-up backed by Supabase. A scoped internal dispute-resolution desk sits alongside the public
 pages and is not linked from the public navigation.
 
 ## Stack
@@ -57,40 +56,31 @@ adding a new page so every screen keeps the same rhythm and palette.
 - Arabic uses Amiri for display and IBM Plex Sans Arabic for UI; English uses
   Instrument Serif and Inter.
 
-## Auth preview
+## Auth and data (Supabase)
 
-Auth is a local mock in `src/features/auth`:
+The app runs on Supabase (Postgres + Auth + RLS). Schema, seed and setup live
+in [`supabase/`](supabase/README.md); copy `.env.example` to `.env.local` and
+fill in the project URL and publishable key.
 
-- Demo users are defined in `src/features/auth/mockUsers.ts`; new registrations
-  persist in the browser under `aera.mock-users.v1`.
-- The session is kept in `localStorage` under `aera.session.v1`. Workspace
-  routes require a matching signed-in role.
-- Demo credentials:
+- Sign-up/sign-in use Supabase Auth; the role (`renter`/`office`/`admin`/
+  `dispute`) and linked office come from `public.profiles`. Self-registration
+  can request only `renter` or `office`; admin/dispute are promoted in SQL.
+- All workspaces (renter, office, admin, dispute desk) read and write the
+  real tables. There is no mock data and no mock localStorage persistence;
+  the only localStorage key is the `aera.lang` language preference.
+- Demo users are created in the Supabase dashboard — see
+  `supabase/README.md` ("Hasan's remaining dashboard steps").
 
-  | Role | Email | Password | Destination |
-  | ---- | ----- | -------- | ----------- |
-  | Renter | `renter@aera.travel` | `Renter123` | `/renter` |
-  | Office | `office@aera.travel` | `Office123` | `/office` |
-  | Admin | `admin@aera.travel` | `Admin123` | `/admin` |
-  | Dispute | `dispute@aera.travel` | `Dispute123` | `/disputes` |
+## Dispute resolution
 
-- Passwords are stored in plain text for this demo only and must never be used
-  for production authentication.
-
-## Dispute resolution preview
-
-`src/features/disputes` is a self-contained, bilingual internal module with
-mock data for ten representative cases (damage, fuel/charge, mileage, deposit,
-pre-existing damage, late return, insurance). It includes a dashboard, a
-filterable register, and a case file with evidence comparison, statements,
-status changes, internal notes, and reviewer recommendations.
-
-- Data is seeded in `data/mockDisputes.ts` and joined to `data/mockBookings.ts`.
-- Changes persist in `localStorage` under `aera.disputes.v1`.
-- UI code calls the async `services/disputeService.ts` boundary only, so the
-  localStorage repository can be replaced by NestJS HTTP calls later.
-- The module is not exposed in the public header or footer and adds no auth
-  mechanism of its own.
+`src/features/disputes` is a bilingual internal module over the real
+`disputes` tables (damage, fuel/charge, mileage, deposit, pre-existing
+damage, late return, insurance): dashboard, filterable register, and a case
+file with evidence comparison, statements, status changes, internal notes,
+and reviewer recommendations. UI code calls the async
+`services/disputeService.ts` boundary only. The module is not exposed in the
+public header or footer; access is enforced by RLS (dispute staff, admin, and
+the booking's parties).
 
 ## Structure
 
@@ -99,12 +89,12 @@ docs/
   design-system.md  colors, type scale, spacing, motion, and RTL rules
 src/
   components/     layout, sections, motion, and UI primitives
-  features/auth/  mock auth service, context, validation
+  features/auth/  Supabase auth service, context, validation
   features/disputes/  dispute desk: data, service, context, pages, components
   i18n/           dictionaries, provider, language toggle context
   lib/            content data, images, motion helpers, hooks
   pages/          route components
 ```
 
-Business logic (auth, validation) is kept out of presentation components so the
-mock service can be replaced by a NestJS API without touching the pages.
+Business logic (auth, validation, data services) is kept out of presentation
+components; each feature talks to Supabase through its service boundary.

@@ -4,11 +4,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
 import { CarCard } from '../components/CarCard'
-import { cars } from '@/features/rental/mockData'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading } from '../components/RentalState'
 import { rentalDays } from '../format'
 import { rt as copy } from '../strings'
 
 export default function ResultsPage() {
+  const { cars, carsLoading, carsError } = useRental()
   const [searchParams] = useSearchParams()
   const city = searchParams.get('city') || 'اللاذقية'
   const from = searchParams.get('from') || ''
@@ -18,7 +20,7 @@ export default function ResultsPage() {
   const [insuranceOnly, setInsuranceOnly] = useState(false)
   const [sort, setSort] = useState('recommended')
 
-  const categories = useMemo(() => [...new Set(cars.map((car) => car.category))], [])
+  const categories = useMemo(() => [...new Set(cars.map((car) => car.category))], [cars])
   const filteredCars = useMemo(() => {
     const filtered = cars.filter((car) => {
       const matchesCategory = category === 'all' || car.category === category
@@ -29,7 +31,7 @@ export default function ResultsPage() {
     if (sort === 'lowToHigh') return [...filtered].sort((a, b) => a.pricePerDay - b.pricePerDay)
     if (sort === 'highToLow') return [...filtered].sort((a, b) => b.pricePerDay - a.pricePerDay)
     return filtered
-  }, [category, insuranceOnly, sort])
+  }, [cars, category, insuranceOnly, sort])
 
   const searchQuery = new URLSearchParams({ city, from, to }).toString()
 
@@ -38,6 +40,9 @@ export default function ResultsPage() {
     setInsuranceOnly(false)
     setSort('recommended')
   }
+
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
 
   return (
     <div className="container-page space-y-7 py-7 sm:space-y-9 sm:py-9 lg:py-10">

@@ -1,6 +1,6 @@
 import { Logo } from '@/components/brand/Logo'
 import { ContractFact } from '@/features/office/components/ContractFact'
-import { mockOffice } from '@/features/office/data/mockOffice'
+import { useOffice } from '@/features/office/context/office-context'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import {
   formatCurrency,
@@ -17,7 +17,11 @@ export function ContractPaper({ booking }: { booking: OfficeBookingCase }) {
   const t = useOfficeCopy()
   const { lang } = useI18n()
   const copy = t.contract
+  const { office } = useOffice()
   const { renter, vehicle } = booking
+  const officeName = office?.name ?? booking.branch.name
+  const officeCity = office?.city ?? booking.branch.city
+  const officePhone = office?.phone ?? booking.branch.phone
   const days = rentalDays(booking.pickupAt, booking.returnAt)
   const signed = Boolean(booking.contractSignedAt)
 
@@ -50,11 +54,11 @@ export function ContractPaper({ booking }: { booking: OfficeBookingCase }) {
           <div>
             <p className="label text-copper">{copy.paper.office}</p>
             <p className="mt-2 font-display text-2xl leading-tight text-ink">
-              {pick(mockOffice.name, lang)}
+              {pick(officeName, lang)}
             </p>
-            <p className="mt-1 text-[12px] text-ink/45">{pick(mockOffice.city, lang)}</p>
+            <p className="mt-1 text-[12px] text-ink/45">{pick(officeCity, lang)}</p>
             <p dir="ltr" className="mt-1 text-[12px] text-ink/45 rtl:text-end">
-              {mockOffice.phone}
+              {officePhone}
             </p>
           </div>
           <div>

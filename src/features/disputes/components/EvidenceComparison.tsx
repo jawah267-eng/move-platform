@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import { useCopy, useI18n } from '@/i18n/context'
 import { Modal } from '@/components/ui/Modal'
+import { StoredImage, useSignedStorageUrl } from '@/components/ui/StoredImage'
+import { STORAGE_BUCKETS } from '@/lib/storage'
 import {
   energyVariance,
   mileageAllowance,
@@ -24,6 +26,18 @@ import type {
   InspectionReport,
 } from '@/features/disputes/types/dispute.types'
 import { cn } from '@/lib/cn'
+
+/**
+ * Directly displayable src for rows without a storage path. Hash
+ * references ('sha256:…') and SVG placeholder tiles are not real photos,
+ * so they fall through to the empty treatment instead of a broken image.
+ */
+function fallbackSrc(image: EvidenceImage): string | undefined {
+  if (!image.src) return undefined
+  if (image.src.startsWith('sha256:')) return undefined
+  if (image.src.startsWith('data:image/svg')) return undefined
+  return image.src
+}
 
 function ReportSummary({
   report,
@@ -143,6 +157,15 @@ export function EvidenceComparison({ dispute }: { dispute: DisputeCase }) {
   const t = useCopy()
   const { lang } = useI18n()
   const [preview, setPreview] = useState<EvidenceImage | null>(null)
+  const previewSignedUrl = useSignedStorageUrl(
+    STORAGE_BUCKETS.inspectionPhotos,
+    preview?.storagePath,
+  )
+  const previewSrc = preview
+    ? preview.storagePath
+      ? previewSignedUrl
+      : fallbackSrc(preview)
+    : null
 
   const driven = mileageDriven(dispute)
   const allowance = mileageAllowance(dispute)
@@ -305,11 +328,11 @@ export function EvidenceComparison({ dispute }: { dispute: DisputeCase }) {
               className="group relative aspect-[4/3] overflow-hidden bg-stone/50 text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper"
               aria-label={pick(image.alt, lang)}
             >
-              <img
-                src={image.src}
+              <StoredImage
+                bucket={STORAGE_BUCKETS.inspectionPhotos}
+                path={image.storagePath}
+                fallbackSrc={fallbackSrc(image)}
                 alt={pick(image.alt, lang)}
-                loading="lazy"
-                decoding="async"
                 className="h-full w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.03]"
               />
               <span className="absolute inset-0 bg-forest/0 transition-colors duration-500 group-hover:bg-forest/10" />
@@ -328,11 +351,13 @@ export function EvidenceComparison({ dispute }: { dispute: DisputeCase }) {
       >
         {preview && (
           <div className="bg-forest/5">
-            <img
-              src={preview.src}
-              alt={pick(preview.alt, lang)}
-              className="mx-auto max-h-[68vh] w-full object-contain"
-            />
+            {previewSrc && (
+              <img
+                src={previewSrc}
+                alt={pick(preview.alt, lang)}
+                className="mx-auto max-h-[68vh] w-full object-contain"
+              />
+            )}
           </div>
         )}
       </Modal>

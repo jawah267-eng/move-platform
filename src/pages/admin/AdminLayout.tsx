@@ -18,6 +18,7 @@ import {
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useI18n } from '@/i18n/context'
+import { usePlatform } from '@/features/platform/PlatformContext'
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -25,6 +26,10 @@ export default function AdminLayout() {
   const { user, signOut } = useAuth()
   const { copy, dir } = useI18n()
   const t = copy.platform.adminLayout
+  const { data } = usePlatform()
+  const unreadNotifications = data.notifications.filter(
+    (item) => item.userId === user?.id && !item.read,
+  ).length
 
   const navItems = [
     { label: t.nav.dashboard, path: '/admin', icon: LayoutDashboard },
@@ -160,7 +165,9 @@ export default function AdminLayout() {
               aria-label={t.notifications}
             >
               <Bell size={20} aria-hidden="true" />
-              <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-clay" />
+              {unreadNotifications > 0 && (
+                <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-clay" />
+              )}
             </button>
           </div>
         </header>

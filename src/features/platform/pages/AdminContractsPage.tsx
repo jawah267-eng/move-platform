@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, FileText, Search } from 'lucide-react'
 import { ContractStatusPill, money, usePlatformFormatters } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import type { ContractStatus } from '@/features/platform/types'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
@@ -72,6 +73,8 @@ export default function AdminContractsPage() {
         <h2 className="font-display text-3xl text-forest">{t.platform.admin.contractsTitle}</h2>
         <p className="mt-2 text-sm text-sage">{t.platform.admin.contractsSubtitle}</p>
       </div>
+
+      <PlatformStatus />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (

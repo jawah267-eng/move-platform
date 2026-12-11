@@ -1,4 +1,4 @@
-import { mockOffice } from '@/features/office/data/mockOffice'
+import type { LocalizedText } from '@/features/office/types/office.types'
 import type { DisputeDraft, OfficeBooking } from '@/features/office/types/office.types'
 import type {
   Dispute,
@@ -39,16 +39,17 @@ function copyReport(report: InspectionReport): InspectionReport {
 }
 
 /**
- * Builds the Dispute shape the dispute desk expects from an office draft.
- *
- * FUTURE INTEGRATION POINT: this is where the office hands a draft to the
- * dispute desk. It is pure. It must not be used to persist anything into the
- * disputes module or its storage until that integration is agreed. The id is a
- * placeholder derived from the draft id; the desk assigns the real one.
+ * Builds the Dispute shape the dispute desk expects from an office draft
+ * stored in `dispute_drafts`. It is pure; the desk assigns the real dispute
+ * id when it picks the draft up, so the id here is derived from the draft.
  */
-export function toDisputePayload(draft: DisputeDraft, booking: CompletedBooking): Dispute {
+export function toDisputePayload(
+  draft: DisputeDraft,
+  booking: CompletedBooking,
+  officeName: LocalizedText,
+): Dispute {
   return {
-    id: draft.id.replace('DRAFT', 'DSP'),
+    id: `DSP-${draft.id}`,
     bookingId: booking.id,
     createdAt: draft.createdAt,
     updatedAt: draft.createdAt,
@@ -65,7 +66,7 @@ export function toDisputePayload(draft: DisputeDraft, booking: CompletedBooking)
       {
         id: `tl_${draft.id}_1`,
         kind: 'created',
-        actor: { ...mockOffice.name },
+        actor: { ...officeName },
         createdAt: draft.createdAt,
         title: {
           en: 'Dispute opened by the rental office',

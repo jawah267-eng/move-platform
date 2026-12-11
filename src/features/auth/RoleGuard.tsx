@@ -11,8 +11,9 @@ export function RoleGuard({
   role: UserRole
   children: ReactNode
 }) {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
 
+  if (loading) return null
   if (!user) return <Navigate to="/login" replace />
   if (user.role !== role) return <Navigate to={getRoleHome(user.role)} replace />
 

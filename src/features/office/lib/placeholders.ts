@@ -1,6 +1,11 @@
 import type { EvidenceImage, LocalizedText } from '@/features/office/types/office.types'
 
-/** SVG data URIs cannot read CSS variables, so these mirror the theme tokens. */
+/**
+ * Labelled empty-state tiles only (missing vehicle photo). They are never
+ * saved or shown as photo evidence; the service also filters these data
+ * URIs out of inspection images so legacy placeholder rows stay hidden.
+ * SVG data URIs cannot read CSS variables, so these mirror the theme tokens.
+ */
 const BACKGROUND = '#e7e1d4'
 const FOREGROUND = '#1d2622'
 

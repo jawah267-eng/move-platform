@@ -43,8 +43,10 @@ export default function SettingsPage() {
     setSaved(false);
   };
 
+  // There is no platform-settings table in Supabase yet, so this page is
+  // read-only: fields are disabled and nothing pretends to save.
   const handleSave = () => {
-    setSaved(true);
+    setSaved(false);
   };
 
   return (
@@ -79,7 +81,7 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium text-ink">
               {t.platformName}
             </label>
-            <input
+            <input disabled
               type="text"
               value={settings.platformName}
               onChange={(e) =>
@@ -93,7 +95,7 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium text-ink">
               {t.mainCity}
             </label>
-            <input
+            <input disabled
               type="text"
               value={settings.city === "اللاذقية" ? t.defaultCity : settings.city}
               onChange={(e) =>
@@ -107,7 +109,7 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium text-ink">
               {t.platformDescription}
             </label>
-            <textarea
+            <textarea disabled
               rows={3}
               value={settings.description === "منصة متكاملة لتأجير السيارات" ? t.defaultDescription : settings.description}
               onChange={(e) =>
@@ -140,7 +142,7 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium text-ink">
               {t.email}
             </label>
-            <input
+            <input disabled
               type="email"
               value={settings.email}
               onChange={(e) =>
@@ -154,7 +156,7 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-medium text-ink">
               {t.phone}
             </label>
-            <input
+            <input disabled
               type="text"
               value={settings.phone}
               onChange={(e) =>
@@ -188,7 +190,7 @@ export default function SettingsPage() {
               {t.confirmationPeriod}
             </label>
 
-            <select
+            <select disabled
               value={settings.bookingDuration}
               onChange={(e) =>
                 updateSetting("bookingDuration", e.target.value)
@@ -212,7 +214,7 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <input
+            <input disabled
               type="checkbox"
               checked={settings.cancellationAllowed}
               onChange={(e) =>
@@ -251,7 +253,7 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <input
+            <input disabled
               type="checkbox"
               checked={settings.identityVerification}
               onChange={(e) =>
@@ -271,7 +273,7 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <input
+            <input disabled
               type="checkbox"
               checked={settings.officeVerification}
               onChange={(e) =>
@@ -330,7 +332,7 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <input
+              <input disabled
                 type="checkbox"
                 checked={
                   settings[item.field as keyof typeof settings] as boolean
@@ -347,6 +349,7 @@ export default function SettingsPage() {
 
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <button
+          disabled
           onClick={handleSave}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest px-6 py-3 text-sm font-semibold text-white transition hover:bg-olive sm:w-auto"
         >

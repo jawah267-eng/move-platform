@@ -136,6 +136,10 @@ export function ReviewActions({ dispute }: { dispute: DisputeCase }) {
       }
 
       setActive(null)
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : t.disputes.list.errorTitle,
+      )
     } finally {
       setSaving(false)
     }

@@ -77,6 +77,7 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [confirmEmail, setConfirmEmail] = useState('')
   const [termsOpen, setTermsOpen] = useState(false)
 
   const passwordChecks = getPasswordChecks(values.password)
@@ -165,9 +166,10 @@ export default function RegisterPage() {
 
     setSubmitting(true)
     setFormError('')
+    setConfirmEmail('')
 
     try {
-      const user = await signUp({
+      const { user, needsEmailConfirmation } = await signUp({
         ...values,
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
@@ -177,6 +179,10 @@ export default function RegisterPage() {
         city: values.accountType === 'office' ? values.city.trim() : '',
         email: values.email.trim().toLowerCase(),
       })
+      if (needsEmailConfirmation || !user) {
+        setConfirmEmail(values.email.trim().toLowerCase())
+        return
+      }
       toast({
         title: t.auth.register.toastTitle.replace('{name}', user.firstName),
         description: t.auth.register.toastBody,
@@ -210,6 +216,27 @@ export default function RegisterPage() {
       <p className="mt-4 text-sm leading-relaxed text-ink/55">{t.auth.register.body}</p>
 
       <form noValidate aria-busy={submitting} onSubmit={handleSubmit} className="mt-9">
+        {confirmEmail && (
+          <div
+            role="status"
+            className="mb-6 flex gap-3 border-s-2 border-sage bg-sage/[0.06] px-4 py-3 text-[12px] leading-relaxed text-ink/70"
+          >
+            <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sage" />
+            <p>
+              <span className="font-medium text-ink">
+                {t.auth.register.confirmEmailTitle}
+              </span>{' '}
+              {t.auth.register.confirmEmailBody.replace('{email}', confirmEmail)}{' '}
+              <Link
+                to="/login"
+                className="font-medium text-ink underline-offset-4 transition-colors hover:text-copper hover:underline"
+              >
+                {t.auth.register.signIn}
+              </Link>
+            </p>
+          </div>
+        )}
+
         {formError && (
           <div
             role="alert"

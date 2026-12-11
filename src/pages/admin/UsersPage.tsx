@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import { IdentityStatusPill, usePlatformFormatters } from '@/features/platform/components/pills'
 import type { UserRole } from '@/features/auth/types'
 import { useCopy } from '@/i18n/context'
@@ -34,6 +35,8 @@ export default function UsersPage() {
         <h2 className="font-display text-3xl text-forest">{t.platform.admin.usersTitle}</h2>
         <p className="mt-2 text-sm text-sage">{t.platform.admin.usersSubtitle}</p>
       </div>
+
+      <PlatformStatus />
 
       <div className="rounded-2xl border border-stone bg-white p-4">
         <label className="relative block">

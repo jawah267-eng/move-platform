@@ -17,7 +17,16 @@ import {
 } from 'react-router-dom'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '../mockData'
+import { useRental } from '../RentalContext'
+import { supabase } from '@/lib/supabase'
+import {
+  STORAGE_BUCKETS,
+  removeFromStorage,
+  storagePaths,
+  uploadToStorage,
+  validateUploadFile,
+} from '@/lib/storage'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { fmtDate } from '../format'
 import { rt as copy } from '../strings'
 
@@ -51,7 +60,7 @@ function DocumentField({ label, name }: DocumentFieldProps) {
       <input
         type="file"
         name={name}
-        accept="image/*,.pdf"
+        accept="image/jpeg,image/png,image/webp,application/pdf"
         required
         className="mt-2 block w-full rounded-xl border border-stone bg-ivory p-3 text-xs text-olive file:me-3 file:rounded-lg file:border-0 file:bg-sand file:px-3 file:py-2 file:text-xs file:font-medium file:text-forest"
       />
@@ -67,7 +76,11 @@ export default function RenterDetailsPage() {
   const [searchParams] = useSearchParams()
 
   const [renterType, setRenterType] = useState<RenterType>('local')
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
 
+  const { getCar, carsLoading, carsError, userId } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId ?? '')
 
   const from = searchParams.get('from') || ''
@@ -78,6 +91,9 @@ export default function RenterDetailsPage() {
 
   const navigate = useNavigate()
 
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10 sm:py-14">
@@ -105,28 +121,100 @@ export default function RenterDetailsPage() {
   const insuranceUrl =
     `/renter/insurance/${car.id}?${searchParams.toString()}`
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault()
+  // Document fields upload to the private identity-documents bucket under
+  // the renter's own prefix; enum-mappable kinds also get identity_documents
+  // rows. The storage path travels with the renter data to contract review.
+  const documentKinds: Record<string, string> = {
+    identityFront: 'national_id',
+    identityBack: 'national_id',
+    licenseFront: 'driving_licence',
+    licenseBack: 'driving_licence',
+    passportFile: 'passport',
+    residenceFile: 'residence',
+    internationalLicenseFile: 'driving_licence',
+  }
 
-  const formData = new FormData(event.currentTarget)
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const renterData = Object.fromEntries(
+      Array.from(formData.entries()).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? value : value.name,
+      ]),
+    ) as Record<string, string>
 
-  const renterData = Object.fromEntries(
-    Array.from(formData.entries()).map(([key, value]) => [
-      key,
-      typeof value === 'string' ? value : value.name,
-    ]),
-  ) as Record<string, string>
+    const files = Array.from(formData.entries()).filter(
+      (entry): entry is [string, File] =>
+        entry[1] instanceof File && entry[1].size > 0 && entry[0] in documentKinds,
+    )
+    for (const [, file] of files) {
+      const invalid = validateUploadFile(file, 'document')
+      if (invalid) {
+        setUploadError(
+          invalid === 'file_too_large'
+            ? copy.common.photoTooLarge
+            : copy.common.unsupportedPhoto,
+        )
+        return
+      }
+    }
 
-  const contractUrl =
-    `/renter/contract/${car.id}?${searchParams.toString()}`
+    if (userId && files.length > 0) {
+      setUploading(true)
+      setUploadError('')
+      const uploadedPaths: string[] = []
+      try {
+        const { data: existing } = await supabase
+          .from('identity_records')
+          .select('id')
+          .eq('profile_id', userId)
+          .maybeSingle()
+        let recordId = (existing as { id: string } | null)?.id ?? ''
+        if (!recordId) {
+          const { data, error } = await supabase
+            .from('identity_records')
+            .insert({ profile_id: userId, status: 'PENDING', submitted_at: new Date().toISOString() })
+            .select('id')
+            .single()
+          if (error) throw error
+          recordId = (data as { id: string }).id
+        }
+        for (const [field, file] of files) {
+          const kind = documentKinds[field]
+          const uploaded = await uploadToStorage(
+            STORAGE_BUCKETS.identityDocuments,
+            storagePaths.identityDocument(userId, field, file),
+            file,
+          )
+          uploadedPaths.push(uploaded.path)
+          renterData[`${field}Path`] = uploaded.path
+          if (kind !== 'residence') {
+            const { error } = await supabase.from('identity_documents').upsert(
+              {
+                identity_record_id: recordId,
+                kind,
+                file_name: file.name,
+                storage_path: uploaded.path,
+                uploaded_at: new Date().toISOString(),
+              },
+              { onConflict: 'identity_record_id,kind,file_name' },
+            )
+            if (error) throw error
+          }
+        }
+      } catch {
+        await removeFromStorage(STORAGE_BUCKETS.identityDocuments, uploadedPaths)
+        setUploading(false)
+        setUploadError(copy.renterDetails.uploadFailed)
+        return
+      }
+      setUploading(false)
+    }
 
-  navigate(contractUrl, {
-    state: {
-      renter: renterData,
-      renterType,
-    },
-  })
-}
+    const contractUrl = `/renter/contract/${car.id}?${searchParams.toString()}`
+    navigate(contractUrl, { state: { renter: renterData, renterType } })
+  }
 
   const handleRenterTypeChange = (type: RenterType) => {
     setRenterType(type)
@@ -546,8 +634,18 @@ export default function RenterDetailsPage() {
             </section>
           </Reveal>
 
-          <Button type="submit" size="lg" className="w-full justify-center">
-            {copy.renterDetails.submit}
+          {uploadError && (
+            <p role="alert" className="text-sm text-clay">
+              {uploadError}
+            </p>
+          )}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={uploading}
+            className="w-full justify-center"
+          >
+            {uploading ? copy.renterDetails.uploading : copy.renterDetails.submit}
             <ArrowLeft aria-hidden="true" className="size-4" />
           </Button>
         </form>

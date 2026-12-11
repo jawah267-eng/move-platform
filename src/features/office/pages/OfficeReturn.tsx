@@ -10,7 +10,6 @@ import { OfficeError } from '@/features/office/components/OfficeNotice'
 import { ReportComparison } from '@/features/office/components/ReportComparison'
 import { Skeleton } from '@/features/office/components/OfficeSkeleton'
 import { useOffice } from '@/features/office/context/office-context'
-import { mockOffice } from '@/features/office/data/mockOffice'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import { pick, rentalDays } from '@/features/office/lib/format'
 import { emptyInspectionValues, toDraftReport } from '@/features/office/lib/inspectionForm'
@@ -74,12 +73,12 @@ export default function OfficeReturn() {
   const { lang } = useI18n()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const { bookings, loading, error, reload, recordReturn } = useOffice()
+  const { bookings, loading, error, reload, recordReturn, office } = useOffice()
   // The booking turns completed as soon as the return is saved; this keeps the
   // "cannot be returned" notice from flashing before the redirect.
   const [submitting, setSubmitting] = useState(false)
   const [values, setValues] = useState<InspectionFormValues>(() =>
-    emptyInspectionValues(mockOffice.contactName, new Date()),
+    emptyInspectionValues('', new Date()),
   )
   const copy = t.returnReport
 
@@ -200,7 +199,7 @@ export default function OfficeReturn() {
               kind="return"
               onSubmit={handleSubmit}
               onValuesChange={setValues}
-              defaultInspector={mockOffice.contactName}
+              defaultInspector={office?.contactName ?? ''}
               cancelTo={bookingPath}
             />
           </div>

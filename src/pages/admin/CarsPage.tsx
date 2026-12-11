@@ -1,29 +1,50 @@
-
-import { carsData } from "../../data/adminData";
 import { useState } from "react";
 import { useCopy, useI18n } from "@/i18n/context";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { usePlatform } from "@/features/platform/PlatformContext";
+import { PlatformStatus } from "@/features/platform/components/PlatformStatus";
+import { setCarHidden } from "@/features/platform/platformService";
+
+type AdminCarStatus = "available" | "booked" | "pending" | "disabled";
 
 export default function CarsPage() {
   const t = useCopy().platform.admin.management.cars;
   const { lang } = useI18n();
   useDocumentTitle(t.title);
-  const [cars, setCars] = useState(carsData);
+  const { data } = usePlatform();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [error, setError] = useState("");
 
-  const toggleCarStatus = (carId: number) => {
-    setCars((currentCars) =>
-      currentCars.map((car) =>
-        car.id === carId
-          ? {
-              ...car,
-              status:
-                car.status === "disabled" ? "available" : "disabled",
-            }
-          : car,
-      ),
-    );
+  // vehicles.hidden is the admin disable switch; maintenance cars surface
+  // under the existing "pending" filter.
+  const cars = data.cars.map((car) => {
+    const office = data.offices.find((item) => item.id === car.officeId);
+    const status: AdminCarStatus = car.hidden
+      ? "disabled"
+      : car.status === "rented"
+        ? "booked"
+        : car.status === "maintenance"
+          ? "pending"
+          : "available";
+    return {
+      id: car.id,
+      name: car.make,
+      model: car.model,
+      office: office?.name ?? { en: "", ar: "" },
+      city: office?.city ?? car.location,
+      price: car.pricePerDay,
+      status,
+    };
+  });
+
+  const toggleCarStatus = async (carId: string, status: AdminCarStatus) => {
+    setError("");
+    try {
+      await setCarHidden(carId, status !== "disabled");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
 
   const filteredCars = cars.filter((car) => {
@@ -51,6 +72,13 @@ export default function CarsPage() {
           {t.subtitle}
         </p>
       </div>
+
+      <PlatformStatus />
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
 
       <div className="rounded-2xl border border-stone bg-white p-4">
         <input
@@ -156,7 +184,7 @@ export default function CarsPage() {
             </span>
 
             <button
-              onClick={() => toggleCarStatus(car.id)}
+              onClick={() => void toggleCarStatus(car.id, car.status)}
               className={`mt-4 w-full rounded-xl px-4 py-2 text-sm font-semibold transition ${
                 car.status === "disabled"
                   ? "bg-forest text-white hover:bg-olive"

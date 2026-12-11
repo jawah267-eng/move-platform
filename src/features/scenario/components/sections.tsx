@@ -124,7 +124,7 @@ export function ContractSection({ state }: { state: ScenarioState }) {
             </p>
           </div>
           <p className="mt-4 text-[10px] leading-5 text-ivory/40">
-            {copy.signed.replace('{date}', f.shortDate('2026-11-28T16:20:00+03:00'))}
+            {copy.signed.replace('{date}', f.shortDate(state.contract.signedAt))}
           </p>
         </div>
       }
@@ -150,7 +150,7 @@ export function ContractSection({ state }: { state: ScenarioState }) {
         />
         <Fact
           label={copy.late}
-          value={f.units(30)}
+          value={f.units(state.ledger.agreedLateFee)}
           hint={state.contract.latePolicy[f.lang]}
           tone="clay"
         />
@@ -209,7 +209,6 @@ function InspectionCard({
           <Fact
             label={t.scenario.handover.odometer}
             value={`${f.num(inspection.odometer)} km`}
-            hint={handover ? '42,180' : '42,486'}
           />
           <Fact
             label={t.scenario.handover.fuel}
@@ -251,10 +250,13 @@ function InspectionCard({
                   </span>
                 </div>
                 <p className="mt-1.5 text-[11.5px] leading-6 text-ink/55">{damage.note[f.lang]}</p>
-                <p className="mt-1 text-[10px] text-ink/40">
-                  {f.num(damage.lengthCm)} cm
-                  {damage.estimate !== null && ` · ${f.units(damage.estimate)}`}
-                </p>
+                {(damage.lengthCm > 0 || damage.estimate !== null) && (
+                  <p className="mt-1 text-[10px] text-ink/40">
+                    {damage.lengthCm > 0 && `${f.num(damage.lengthCm)} cm`}
+                    {damage.lengthCm > 0 && damage.estimate !== null && ' · '}
+                    {damage.estimate !== null && f.units(damage.estimate)}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -465,7 +467,9 @@ export function EvidenceSection({ state }: { state: ScenarioState }) {
             caption: copy.returnCaption,
             mark: copy.markReturn,
           },
-        ].map((item) => (
+        ]
+          .flatMap((item) => (item.photo ? [{ ...item, photo: item.photo }] : []))
+          .map((item) => (
           <figure key={item.photo.id} className="overflow-hidden rounded-2xl border border-ink/10 bg-ivory">
             <div className="relative aspect-[4/3] overflow-hidden">
               <CarPhoto
@@ -540,7 +544,7 @@ export function StatementsSection({
   const canReply = role === 'office' && state.status === 'AWAITING_OFFICE_REPLY'
   const canNote = role === 'desk' && state.status === 'AWAITING_REVIEW'
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!body.trim()) {
       setError(t.platform.admin.reasonRequired)
       return
@@ -550,8 +554,8 @@ export function StatementsSection({
     const author = user?.name ?? t.scenario.common.reviewerDesk
     const result =
       role === 'office'
-        ? submitOfficeReply({ ar: body.trim(), en: body.trim() }, author)
-        : addDeskNote({ ar: body.trim(), en: body.trim() }, author)
+        ? await submitOfficeReply({ ar: body.trim(), en: body.trim() }, author)
+        : await addDeskNote({ ar: body.trim(), en: body.trim() }, author)
     setBusy(false)
     if (!result.ok) {
       setError(t.platform.contracts.wrongStatus)
@@ -626,7 +630,7 @@ export function StatementsSection({
               {error}
             </p>
           )}
-          <Button type="button" size="lg" disabled={busy} onClick={handleSubmit} className="mt-3">
+          <Button type="button" size="lg" disabled={busy} onClick={() => void handleSubmit()} className="mt-3">
             <Send className="size-4 rtl:-scale-x-100" aria-hidden="true" />
             {busy
               ? canReply
@@ -843,7 +847,7 @@ export function DecisionSection({
 
   const preview = outcome ? computeSettlement(state, outcome) : null
 
-  const handleDecide = () => {
+  const handleDecide = async () => {
     if (!outcome) {
       setError(copy.noSelection)
       return
@@ -854,7 +858,7 @@ export function DecisionSection({
     }
     setBusy(true)
     setError('')
-    const result = decideScenario({
+    const result = await decideScenario({
       outcome,
       note: { ar: note.trim(), en: note.trim() },
       reviewer: user?.name ?? t.scenario.common.reviewerDesk,
@@ -870,8 +874,8 @@ export function DecisionSection({
     })
   }
 
-  const handleReset = () => {
-    resetScenario()
+  const handleReset = async () => {
+    await resetScenario()
     onOutcomeChange(null)
     setNote('')
     toast({
@@ -963,7 +967,7 @@ export function DecisionSection({
           </div>
           <button
             type="button"
-            onClick={handleReset}
+            onClick={() => void handleReset()}
             className="inline-flex items-center gap-2 rounded-full border border-ink/15 px-4 py-2 text-[11px] font-medium text-ink/55 transition hover:border-ink/35 hover:text-ink"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -1057,7 +1061,7 @@ export function DecisionSection({
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button type="button" size="lg" disabled={busy || !outcome} onClick={handleDecide}>
+            <Button type="button" size="lg" disabled={busy || !outcome} onClick={() => void handleDecide()}>
               <ShieldCheck className="size-4" aria-hidden="true" />
               {busy ? copy.confirming : copy.confirm}
             </Button>

@@ -6,6 +6,8 @@ import type {
   LocalizedText,
   RecommendationInput,
   ReviewActionInput,
+  StatementInput,
+  StatementReplyInput,
 } from '@/features/disputes/types/dispute.types'
 
 export type DisputeContextValue = {
@@ -27,6 +29,11 @@ export type DisputeContextValue = {
   saveRecommendation: (
     id: string,
     input: RecommendationInput,
+  ) => Promise<DisputeCase>
+  addStatement: (id: string, input: StatementInput) => Promise<DisputeCase>
+  addStatementReply: (
+    id: string,
+    input: StatementReplyInput,
   ) => Promise<DisputeCase>
 }
 

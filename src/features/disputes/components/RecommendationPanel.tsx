@@ -97,6 +97,10 @@ export function RecommendationPanel({ dispute }: { dispute: DisputeCase }) {
         description: t.disputes.actions.successRecommendationBody,
       })
       setOpen(false)
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : t.disputes.list.errorTitle,
+      )
     } finally {
       setSaving(false)
     }

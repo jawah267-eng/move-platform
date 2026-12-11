@@ -3,7 +3,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useAuth } from '@/features/auth/AuthContext'
+import { OfficeEmpty } from '@/features/office/components/OfficeNotice'
 import { OfficeProvider } from '@/features/office/context/OfficeContext'
+import { useOffice } from '@/features/office/context/office-context'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import { cn } from '@/lib/cn'
 
@@ -11,6 +13,23 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return cn(
     'group relative shrink-0 text-[13px] font-medium transition-colors duration-300',
     isActive ? 'text-ink' : 'text-ink/50 hover:text-ink',
+  )
+}
+
+/** Shows a notice instead of the workspace when no office is linked yet. */
+function OfficeGate() {
+  const t = useOfficeCopy()
+  const { linked, loading, reload } = useOffice()
+
+  if (loading || linked) return <Outlet />
+
+  return (
+    <OfficeEmpty
+      title={t.common.unlinkedTitle}
+      body={t.common.unlinkedBody}
+      actionLabel={t.common.retry}
+      onAction={() => void reload()}
+    />
   )
 }
 
@@ -113,13 +132,13 @@ export function OfficeLayout() {
         </header>
 
         <main id="office-content" className="container-page min-h-[70vh] py-10 md:py-14">
-          <Outlet />
+          <OfficeGate />
         </main>
 
         <footer className="border-t border-ink/10 bg-linen/50">
           <div className="container-page flex flex-col gap-2 py-5 text-[9px] uppercase tracking-[0.14em] text-ink/35 sm:flex-row sm:items-center sm:justify-between rtl:tracking-[0.02em]">
             <p>{t.layout.brand}</p>
-            <p>{t.layout.mockNotice}</p>
+            <p>{t.layout.dataNotice}</p>
           </div>
         </footer>
       </div>

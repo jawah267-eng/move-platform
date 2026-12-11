@@ -1,15 +1,42 @@
-import { insuranceData } from "../../data/adminData";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCopy, useI18n } from "@/i18n/context";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import {
+  fetchInsurancePolicies,
+  updateInsurancePolicyStatus,
+  type AdminInsurancePolicy,
+} from "@/features/platform/platformService";
 
 export default function InsurancePage() {
-  const t = useCopy().platform.admin.management.insurance;
+  const copy = useCopy();
+  const t = copy.platform.admin.management.insurance;
   const { lang } = useI18n();
   useDocumentTitle(t.title);
-  const [insurance, setInsurance] = useState(insuranceData);
+  const [insurance, setInsurance] = useState<AdminInsurancePolicy[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchInsurancePolicies()
+      .then((rows) => {
+        if (!cancelled) setInsurance(rows);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError(caught instanceof Error ? caught.message : String(caught));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const totalCompanies = insurance.length;
   const filteredInsurance = insurance.filter((item) => {
     const matchesSearch =
@@ -21,17 +48,17 @@ export default function InsurancePage() {
 
     return matchesSearch && matchesStatus;
   });
-  const toggleInsuranceStatus = (companyId: number) => {
-    setInsurance((currentInsurance) =>
-      currentInsurance.map((item) =>
-        item.id === companyId
-          ? {
-              ...item,
-              status: item.status === "disabled" ? "active" : "disabled",
-            }
-          : item,
-      ),
-    );
+  const toggleInsuranceStatus = async (policyId: string, status: string) => {
+    setError("");
+    const next = status === "disabled" ? "active" : "disabled";
+    try {
+      await updateInsurancePolicyStatus(policyId, next);
+      setInsurance((current) =>
+        current.map((item) => (item.id === policyId ? { ...item, status: next } : item)),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
   const activeCompanies = insurance.filter(
     (item) => item.status === "active",
@@ -50,6 +77,17 @@ export default function InsurancePage() {
           {t.subtitle}
         </p>
       </div>
+
+      {loading && (
+        <p role="status" className="text-sm text-sage">
+          {copy.platform.common.loading} — {copy.platform.common.loadingBody}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {copy.platform.common.errorTitle} — {error}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-stone bg-white p-5">
@@ -161,7 +199,7 @@ export default function InsurancePage() {
               {t.deductible}: {item.deductible.toLocaleString(lang === "ar" ? "ar-SY" : "en-US")} {t.currency}
             </p>
             <button
-              onClick={() => toggleInsuranceStatus(item.id)}
+              onClick={() => void toggleInsuranceStatus(item.id, item.status)}
               className={`mt-5 w-full rounded-xl px-4 py-3 text-sm font-medium transition ${
                 item.status === "disabled"
                   ? "bg-forest text-white hover:bg-olive"

@@ -1,4 +1,4 @@
-/** Bilingual copy stored with the record so mock data can be served in either language. */
+/** Bilingual copy stored with the record (jsonb { en, ar }) so it can be served in either language. */
 export type LocalizedText = {
   en: string
   ar: string
@@ -122,8 +122,15 @@ export type DamageItem = {
 
 export type EvidenceImage = {
   id: string
+  /**
+   * Direct URL for seeded/external rows, an object-URL preview for a
+   * just-chosen file, or '' when the photo lives in the private
+   * inspection-photos bucket (see storagePath).
+   */
   src: string
   alt: LocalizedText
+  /** inspection_images.storage_path; shown via signed URL when present. */
+  storagePath?: string | null
 }
 
 export type InspectionReport = {
@@ -237,4 +244,20 @@ export type ReviewActionInput = {
   kind: EvidenceRequestKind
   message: string
   compensation?: number
+}
+
+export type StatementInput = {
+  party: PartyRole
+  kind: StatementKind
+  body: LocalizedText
+  /** Defaults to the signed-in profile's display name. */
+  author?: LocalizedText
+}
+
+export type StatementReplyInput = {
+  statementId: string
+  party: PartyRole
+  body: LocalizedText
+  /** Defaults to the signed-in profile's display name. */
+  author?: LocalizedText
 }

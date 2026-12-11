@@ -13,10 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { CarPhoto } from '@/features/platform/components/CarPhoto'
 import { CarStatusPill, money } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
-import {
-  isOfficeVerificationCurrent,
-  isVehicleVerificationCurrent,
-} from '@/features/verification/services/verificationRules'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import type { CarCategory, Transmission } from '@/features/platform/types'
 import { useI18n } from '@/i18n/context'
 import { cn } from '@/lib/cn'
@@ -29,7 +26,7 @@ const categoryOrder: CarCategory[] = ['economy', 'sedan', 'suv', 'luxury', 'elec
 export default function CarsPage() {
   const t = useI18n().copy
   const { lang } = useI18n()
-  const { data } = usePlatform()
+  const { data, loading } = usePlatform()
   useDocumentTitle(t.platform.browse.title)
 
   const [search, setSearch] = useState('')
@@ -45,13 +42,10 @@ export default function CarsPage() {
 
   const cars = useMemo(() => {
     const query = search.trim().toLowerCase()
+    // Public visibility is enforced by RLS (active office, non-hidden car);
+    // office/vehicle verification requests are not readable by the public.
     const filtered = data.cars.filter((car) => {
-      if (
-        !isOfficeVerificationCurrent(data.verificationRequests, car.officeId) ||
-        !isVehicleVerificationCurrent(data.verificationRequests, car)
-      ) {
-        return false
-      }
+      if (car.hidden) return false
       const office = officesById.get(car.officeId)
       const haystack = [
         car.make,
@@ -89,7 +83,6 @@ export default function CarsPage() {
     })
   }, [
     data.cars,
-    data.verificationRequests,
     officesById,
     search,
     category,
@@ -221,6 +214,8 @@ export default function CarsPage() {
           </div>
         </div>
 
+        <PlatformStatus className="mt-8" />
+
         <div className="mt-8 flex items-center justify-between">
           <p className="text-[12px] uppercase tracking-[0.18em] text-ink/45">
             {cars.length === 1
@@ -232,7 +227,7 @@ export default function CarsPage() {
           </p>
         </div>
 
-        {cars.length === 0 ? (
+        {cars.length === 0 && !loading ? (
           <div className="mt-10 rounded-[1.75rem] border border-dashed border-ink/15 bg-linen px-6 py-16 text-center">
             <h2 className="font-display text-3xl text-ink">{t.platform.browse.emptyTitle}</h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-ink/55">

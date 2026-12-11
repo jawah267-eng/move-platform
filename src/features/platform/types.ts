@@ -18,9 +18,10 @@ export type IdentityDocumentKind = 'national_id' | 'driving_licence' | 'passport
 
 export type IdentityDocument = {
   kind: IdentityDocumentKind
-  /** File name only. Demo data never stores or exposes document contents. */
   fileName: string
   uploadedAt: string
+  /** identity_documents.storage_path in the private identity-documents bucket. */
+  storagePath?: string | null
 }
 
 export type IdentityRecord = {
@@ -54,6 +55,8 @@ export type PlatformOffice = {
   email: string
   rating: number
   active: boolean
+  /** offices.status in Supabase; `active` is its generated boolean mirror. */
+  status?: 'pending' | 'active' | 'disabled'
 }
 
 export type CarCategory = 'economy' | 'sedan' | 'suv' | 'luxury' | 'electric'
@@ -82,6 +85,8 @@ export type PlatformCar = {
   images: string[]
   insuranceIncluded: boolean
   insurancePlan: LocalizedText
+  /** vehicles.hidden — admin/office withdrawal from the public catalogue. */
+  hidden?: boolean
 }
 
 export type BookingStatus =
@@ -113,6 +118,8 @@ export type PlatformBooking = {
   price: PriceSnapshot
   pickupLocation: LocalizedText
   notes: string
+  /** Renter display name from bookings.renter_snapshot, when present. */
+  renterName?: string
   createdAt: string
   updatedAt: string
 }

@@ -14,13 +14,16 @@ import {
 import {
   Link,
   useLocation,
+  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { Reveal } from '@/components/motion/Reveal'
-import { getCar } from '../mockData'
+import { useRental } from '../RentalContext'
+import { RentalLoadError, RentalLoading, useGuestRedirect } from '../components/RentalState'
 import { fmtDate, money, rentalDays } from '../format'
+import { AUTH_REQUIRED, createBookingWithContract } from '../rentalService'
 import { rt as copy } from '../strings'
 
 type ContractNavigationState = {
@@ -57,16 +60,28 @@ export default function ContractReviewPage() {
   const renterType = navigationState?.renterType ?? 'local'
 
   const [renterApproved, setRenterApproved] = useState(false)
-  const [officeApproved, setOfficeApproved] = useState(false)
+  // Office approval is recorded from the office's own account; it can never
+  // be granted from the renter UI, so it stays pending here.
+  const officeApproved = false
   const [renterApprovalTime, setRenterApprovalTime] = useState('')
-  const [officeApprovalTime, setOfficeApprovalTime] = useState('')
+  const officeApprovalTime = ''
+  const [bookingId, setBookingId] = useState('')
+  const [savedContractNumber, setSavedContractNumber] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const navigate = useNavigate()
 
+  const { getCar, carsLoading, carsError, upsertBooking } = useRental()
+  const guestPending = useGuestRedirect()
   const car = getCar(carId ?? '')
 
   const from = searchParams.get('from') || ''
   const to = searchParams.get('to') || ''
   const city = searchParams.get('city') || copy.home.cityValue
 
+  if (guestPending) return <RentalLoading />
+  if (carsLoading) return <RentalLoading />
+  if (carsError) return <RentalLoadError />
   if (!car) {
     return (
       <div className="container-page py-10">
@@ -111,7 +126,7 @@ export default function ContractReviewPage() {
   const days = from && to ? rentalDays(from, to) : 0
   const rent = car.pricePerDay * days
 
-  // افتراض ديمو: قسط التأمين الإضافي مبلغ إجمالي للحجز.
+  // قسط التأمين الإضافي مبلغ إجمالي للحجز.
   const additionalPremium =
     !car.insuranceIncluded && insurance?.premium != null
       ? insurance.premium
@@ -134,19 +149,50 @@ export default function ContractReviewPage() {
       ? copy.contractReview.notSpecified
       : money(value)
 
-  const contractNumber = `MOVE-DEMO-${car.id.toUpperCase()}`
+  const contractNumber = savedContractNumber || '—'
 
-  const recordRenterApproval = () => {
-    setRenterApproved(true)
-    setRenterApprovalTime(new Date().toLocaleString('ar-SY'))
+  const recordRenterApproval = async () => {
+    if (saving || renterApproved) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      const created = await createBookingWithContract({
+        car,
+        from,
+        to,
+        days,
+        rent,
+        insuranceFee: additionalPremium,
+        city,
+        renter,
+        renterType,
+        clauses: copy.contractReview.terms.map((term) => ({
+          title: term.title,
+          body: term.body,
+        })),
+      })
+      upsertBooking(created.booking)
+      setBookingId(created.booking.id)
+      setSavedContractNumber(created.contractNumber)
+      setRenterApproved(true)
+      setRenterApprovalTime(new Date().toLocaleString('ar-SY'))
+    } catch (error) {
+      if (error instanceof Error && error.message === AUTH_REQUIRED) {
+        navigate(
+          `/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`,
+          { replace: true },
+        )
+        return
+      }
+      setSaveError(copy.common.saveError)
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const recordOfficeApproval = () => {
-    setOfficeApproved(true)
-    setOfficeApprovalTime(new Date().toLocaleString('ar-SY'))
-  }
-
-  const bothApproved = renterApproved && officeApproved
+  // Continuing only needs the renter's recorded approval + created booking;
+  // the office still has to approve from its own account.
+  const bothApproved = renterApproved && Boolean(bookingId)
   const paymentUrl =
   `/renter/payment/${car.id}${
     searchParams.toString()
@@ -717,13 +763,15 @@ export default function ContractReviewPage() {
               <Button
                 type="button"
                 size="lg"
-                disabled={renterApproved}
-                onClick={recordRenterApproval}
+                disabled={renterApproved || saving}
+                onClick={() => void recordRenterApproval()}
                 className="mt-5 w-full justify-center"
               >
                 {renterApproved
                   ? copy.contractReview.approved
-                  : copy.contractReview.approveRenter}
+                  : saving
+                    ? copy.common.saving
+                    : copy.contractReview.approveRenter}
               </Button>
             </div>
 
@@ -755,8 +803,7 @@ export default function ContractReviewPage() {
               <Button
                 type="button"
                 size="lg"
-                disabled={officeApproved}
-                onClick={recordOfficeApproval}
+                disabled
                 className="mt-5 w-full justify-center"
               >
                 {officeApproved
@@ -765,6 +812,10 @@ export default function ContractReviewPage() {
               </Button>
             </div>
           </div>
+
+          {saveError && (
+            <p role="alert" className="mt-5 text-sm text-clay">{saveError}</p>
+          )}
 
           {bothApproved && (
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-sage/30 bg-sage/10 p-4">
@@ -791,17 +842,18 @@ export default function ContractReviewPage() {
 
         <div className="flex-1">
           <h2 className="display text-2xl text-ink">
-            تم اعتماد العقد تجريبياً
+            تم تسجيل موافقتك وإنشاء طلب الحجز
           </h2>
 
           <p className="mt-2 text-sm leading-7 text-olive">
-            تم تسجيل موافقة المستأجر ومكتب التأجير. يمكنك الآن الانتقال
-            إلى محضر استلام السيارة وتوثيق حالتها قبل بدء الإيجار.
+            سُجِّلت موافقتك على حسابك وأُنشئ طلب الحجز والعقد بانتظار موافقة
+            مكتب التأجير من حسابه. يمكنك الآن متابعة الدفع ثم محضر استلام السيارة.
           </p>
           {bothApproved && (
   <ButtonLink
     to={paymentUrl}
     state={{
+      bookingId,
       contractNumber,
       renter,
       renterType,

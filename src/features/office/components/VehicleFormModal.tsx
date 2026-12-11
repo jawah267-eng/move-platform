@@ -8,7 +8,6 @@ import { PhotoPicker } from '@/features/office/components/PhotoPicker'
 import { SelectField } from '@/features/office/components/SelectField'
 import { TextareaField } from '@/features/office/components/TextareaField'
 import { useOffice } from '@/features/office/context/office-context'
-import { CAR_PHOTOS } from '@/features/office/data/mockVehicles'
 import { useOfficeCopy } from '@/features/office/i18n/useOfficeCopy'
 import { officeErrorMessage } from '@/features/office/lib/errors'
 import { pick } from '@/features/office/lib/format'
@@ -56,7 +55,7 @@ function VehicleForm({
       ? vehicleToForm(vehicle)
       : emptyVehicleForm(
           branches.find((item) => item.active)?.id ?? '',
-          CAR_PHOTOS[0],
+          '',
           new Date().getFullYear(),
         ),
   )

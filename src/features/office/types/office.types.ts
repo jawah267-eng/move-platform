@@ -39,7 +39,12 @@ export type BookingStatus =
 
 export type InsurancePlan = 'basic' | 'standard' | 'premium'
 
-export type PaymentMethod = 'sham_cash' | 'bank_transfer' | 'pay_at_office'
+export type PaymentMethod =
+  | 'sham_cash'
+  | 'bank_transfer'
+  | 'pay_at_office'
+  | 'cash_on_pickup'
+  | 'card'
 
 export type RenterVerification = 'not_verified' | 'pending' | 'verified'
 
@@ -57,6 +62,7 @@ export type OfficeRuleCode =
   | 'description_required'
   | 'office_verification_required'
   | 'vehicle_verification_required'
+  | 'office_not_linked'
 
 export type Branch = {
   id: string
@@ -72,7 +78,10 @@ export type Branch = {
 }
 
 export type OfficeVehicle = Vehicle & {
+  /** Empty string when the vehicle is not assigned to a branch in the database. */
   branchId: string
+  /** All photo URLs stored on the vehicle; `image` is the primary one. */
+  images: string[]
   dailyRate: number
   status: VehicleStatus
   hidden: boolean
@@ -105,8 +114,10 @@ export type OfficeBooking = {
   updatedAt: string
   renter: Renter
   renterVerification: RenterVerification
-  paymentMethod: PaymentMethod
+  /** Null when the booking has no payment method recorded yet. */
+  paymentMethod: PaymentMethod | null
   vehicleId: string
+  /** Empty string when the booking has no branch; `branch` then carries the pickup location. */
   branchId: string
   pickupAt: string
   returnAt: string
@@ -131,7 +142,7 @@ export type OfficeBookingCase = OfficeBooking & {
   branch: Branch
 }
 
-export type VehicleInput = Omit<OfficeVehicle, 'id' | 'hidden' | 'createdAt'>
+export type VehicleInput = Omit<OfficeVehicle, 'id' | 'hidden' | 'createdAt' | 'images'>
 
 export type BranchInput = Omit<Branch, 'id' | 'officeId'>
 
@@ -152,15 +163,30 @@ export type HandoverInput = InspectionInput
 export type ReturnInput = InspectionInput
 
 /**
- * A dispute prepared on the office side. It stays in the office store until the
- * dispute desk integration exists (see lib/toDisputePayload.ts).
+ * A dispute prepared on the office side, stored in `dispute_drafts` until the
+ * dispute desk picks it up (see lib/toDisputePayload.ts).
  */
 export type DisputeDraft = {
-  /** DRAFT-YYYY-NNN */
   id: string
   bookingId: string
   reason: DisputeReason
   description: LocalizedText
   createdAt: string
   status: 'draft'
+}
+
+export type ContractApproval = {
+  id: string
+  party: 'renter' | 'office'
+  signerName: string
+  approvedAt: string
+  note: string
+}
+
+export type OfficeContract = {
+  id: string
+  number: string
+  bookingId: string
+  status: string
+  approvals: ContractApproval[]
 }

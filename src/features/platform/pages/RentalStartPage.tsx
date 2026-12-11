@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { CarPhoto } from '@/features/platform/components/CarPhoto'
 import { ContractStatusPill, money, usePlatformFormatters } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import { PlatformStatus } from '@/features/platform/components/PlatformStatus'
 import {
   checkRentalEligibility,
   createRental,
@@ -30,7 +31,7 @@ function addDays(days: number): Date {
 
 export default function RentalStartPage() {
   const { carId } = useParams<{ carId: string }>()
-  const { data } = usePlatform()
+  const { data, loading } = usePlatform()
   const { user } = useAuth()
   const { copy: t, lang } = useI18n()
   const { date } = usePlatformFormatters()
@@ -83,6 +84,14 @@ export default function RentalStartPage() {
   const price = car ? days * car.pricePerDay : 0
   const total = price + (car?.deposit ?? 0)
 
+  if (!car && loading) {
+    return (
+      <div className="container-page pb-24 pt-40">
+        <PlatformStatus />
+      </div>
+    )
+  }
+
   if (!car) {
     return (
       <div className="container-page pb-24 pt-40 text-center">
@@ -100,27 +109,32 @@ export default function RentalStartPage() {
   const identityIssues = issues.filter((issue) => issue.startsWith('identity'))
   const canSubmit = issues.length === 0 && !submitting
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!user || !canSubmit) return
     setSubmitting(true)
     setError('')
 
-    const result = createRental({
-      userId: user.id,
-      carId: car.id,
-      startAt,
-      endAt,
-      notes,
-    })
+    try {
+      const result = await createRental({
+        userId: user.id,
+        carId: car.id,
+        startAt,
+        endAt,
+        notes,
+      })
 
-    if (!result.ok) {
+      if (!result.ok) {
+        setSubmitting(false)
+        setError(result.message ?? t.platform.rent.blockedBody)
+        return
+      }
+
+      navigate(`/account/contracts/${result.contract.id}`)
+    } catch (caught) {
       setSubmitting(false)
-      setError(t.platform.rent.blockedBody)
-      return
+      setError(caught instanceof Error ? caught.message : t.platform.rent.blockedBody)
     }
-
-    navigate(`/account/contracts/${result.contract.id}`)
   }
 
   return (

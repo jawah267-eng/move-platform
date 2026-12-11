@@ -1,22 +1,44 @@
-import { recentBookings } from "../../data/adminData";
 import { useState } from "react";
 import { useCopy, useI18n } from "@/i18n/context";
 import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { formatDate } from "@/features/platform/components/pills";
+import { usePlatform } from "@/features/platform/PlatformContext";
+import { PlatformStatus } from "@/features/platform/components/PlatformStatus";
+import { updateBookingStatus } from "@/features/platform/platformService";
+import type { BookingStatus } from "@/features/platform/types";
 
 export default function BookingsPage() {
-  const t = useCopy().platform.admin.management.bookings;
+  const copy = useCopy();
+  const t = copy.platform.admin.management.bookings;
   const { lang } = useI18n();
   useDocumentTitle(t.title);
-  const [bookings, setBookings] = useState(recentBookings);
+  const { data } = usePlatform();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const updateBookingStatus = (bookingId: string, newStatus: string) => {
-    setBookings((currentBookings) =>
-      currentBookings.map((booking) =>
-        booking.id === bookingId ? { ...booking, status: newStatus } : booking,
-      ),
-    );
+  const [error, setError] = useState("");
+
+  const bookings = data.bookings.map((booking) => {
+    const car = data.cars.find((item) => item.id === booking.carId);
+    const office = data.offices.find((item) => item.id === booking.officeId);
+    const renter = data.users.find((item) => item.id === booking.userId);
+    const customerName = booking.renterName ?? renter?.name ?? "—";
+    return {
+      id: booking.id,
+      customer: { en: customerName, ar: customerName },
+      car: car ? `${car.make} ${car.model}` : "—",
+      office: office?.name ?? { en: "—", ar: "—" },
+      date: booking.startAt,
+      status: booking.status.toLowerCase(),
+    };
+  });
+
+  const updateStatus = async (bookingId: string, newStatus: string) => {
+    setError("");
+    try {
+      await updateBookingStatus(bookingId, newStatus.toUpperCase() as BookingStatus);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
   };
   const filteredBookings = bookings.filter((booking) => {
     const search = searchTerm.toLowerCase();
@@ -41,6 +63,12 @@ export default function BookingsPage() {
           {t.subtitle}
         </p>
       </div>
+      <PlatformStatus />
+      {error && (
+        <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
       <div className="rounded-2xl border border-stone bg-white p-4">
         <input
           type="text"
@@ -136,7 +164,7 @@ export default function BookingsPage() {
                   <select
                     value={booking.status}
                     onChange={(e) =>
-                      updateBookingStatus(booking.id, e.target.value)
+                      void updateStatus(booking.id, e.target.value)
                     }
                     className="rounded-lg border border-stone bg-linen px-3 py-2 text-sm text-forest outline-none focus:border-forest"
                   >
@@ -144,6 +172,12 @@ export default function BookingsPage() {
                     <option value="confirmed">{t.confirmed}</option>
                     <option value="completed">{t.completed}</option>
                     <option value="cancelled">{t.cancelled}</option>
+                    {booking.status === "active" && (
+                      <option value="active">{copy.platform.bookingStatus.ACTIVE}</option>
+                    )}
+                    {booking.status === "rejected" && (
+                      <option value="rejected">{copy.platform.bookingStatus.REJECTED}</option>
+                    )}
                   </select>
                 </td>
               </tr>
