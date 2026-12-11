@@ -1,8 +1,13 @@
 
 import { officesData } from "../../data/adminData";
 import { useState } from "react";
+import { useCopy, useI18n } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export default function OfficesPage() {
+  const t = useCopy().platform.admin.management.offices;
+  const { lang } = useI18n();
+  useDocumentTitle(t.title);
   const [offices, setOffices] = useState(officesData);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
@@ -21,8 +26,8 @@ export default function OfficesPage() {
   };
 
   const filteredOffices = offices.filter((office) => {
-    const name = office.name.toLowerCase();
-    const city = office.city.toLowerCase();
+    const name = office.name[lang].toLowerCase();
+    const city = office.city[lang].toLowerCase();
     const search = searchTerm.toLowerCase();
 
     const matchesSearch =
@@ -36,27 +41,24 @@ export default function OfficesPage() {
 
   return (
     <div className="space-y-6">
-      {/* عنوان الصفحة */}
       <div>
         <h2 className="text-2xl font-bold text-forest">
-          إدارة مكاتب التأجير
+          {t.title}
         </h2>
 
         <p className="mt-2 text-sm text-sage">
-          عرض وإدارة مكاتب التأجير المسجلة في منصة MOVE
+          {t.subtitle}
         </p>
       </div>
 
-      {/* البحث */}
       <input
         type="text"
-        placeholder="ابحث باسم المكتب أو المدينة..."
+        placeholder={t.search}
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
         className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-ink outline-none focus:border-copper"
       />
 
-      {/* أزرار الفلترة */}
       <div className="flex flex-wrap gap-3">
         <button
           onClick={() => setSelectedStatus("all")}
@@ -66,7 +68,7 @@ export default function OfficesPage() {
               : "border border-stone bg-linen text-sage hover:bg-sand"
           }`}
         >
-          الكل
+          {t.all}
         </button>
 
         <button
@@ -77,7 +79,7 @@ export default function OfficesPage() {
               : "border border-stone bg-linen text-sage hover:bg-sand"
           }`}
         >
-          بانتظار الموافقة
+          {t.pending}
         </button>
 
         <button
@@ -88,7 +90,7 @@ export default function OfficesPage() {
               : "border border-stone bg-linen text-sage hover:bg-sand"
           }`}
         >
-          المفعّلة
+          {t.active}
         </button>
 
         <button
@@ -99,11 +101,10 @@ export default function OfficesPage() {
               : "border border-stone bg-linen text-sage hover:bg-sand"
           }`}
         >
-          المعطّلة
+          {t.disabled}
         </button>
       </div>
 
-      {/* قائمة المكاتب */}
       <div className="space-y-3">
         {filteredOffices.length > 0 ? (
           filteredOffices.map((office) => (
@@ -111,13 +112,12 @@ export default function OfficesPage() {
               key={office.id}
               className="rounded-xl border border-stone bg-linen p-4"
             >
-              <h3 className="font-bold text-forest">{office.name}</h3>
+              <h3 className="font-bold text-forest">{office.name[lang]}</h3>
 
-              <p className="text-sm text-sage">{office.city}</p>
+              <p className="text-sm text-sage">{office.city[lang]}</p>
 
               <p className="text-sm text-sage">{office.phone}</p>
 
-              {/* حالة المكتب */}
               <p
                 className={`mt-2 text-sm font-medium ${
                   office.status === "active"
@@ -127,14 +127,9 @@ export default function OfficesPage() {
                       : "text-clay"
                 }`}
               >
-                {office.status === "active"
-                  ? "مفعّل"
-                  : office.status === "pending"
-                    ? "بانتظار الموافقة"
-                    : "معطّل"}
+                {t.status[office.status]}
               </p>
 
-              {/* زر تغيير الحالة */}
               <button
                 onClick={() => toggleOfficeStatus(office.id)}
                 className={`mt-3 rounded-lg px-4 py-2 text-sm font-medium ${
@@ -144,16 +139,16 @@ export default function OfficesPage() {
                 }`}
               >
                 {office.status === "active"
-                  ? "تعطيل المكتب"
+                  ? t.disable
                   : office.status === "pending"
-                    ? "الموافقة على المكتب"
-                    : "تفعيل المكتب"}
+                    ? t.approve
+                    : t.enable}
               </button>
             </div>
           ))
         ) : (
           <p className="rounded-xl border border-stone bg-linen p-6 text-center text-sage">
-            لا توجد مكاتب مطابقة للبحث أو الفلترة.
+            {t.noResults}
           </p>
         )}
       </div>

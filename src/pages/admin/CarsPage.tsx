@@ -1,13 +1,17 @@
 
 import { carsData } from "../../data/adminData";
 import { useState } from "react";
+import { useCopy, useI18n } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export default function CarsPage() {
+  const t = useCopy().platform.admin.management.cars;
+  const { lang } = useI18n();
+  useDocumentTitle(t.title);
   const [cars, setCars] = useState(carsData);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
 
-  // تفعيل وتعطيل السيارة
   const toggleCarStatus = (carId: number) => {
     setCars((currentCars) =>
       currentCars.map((car) =>
@@ -22,14 +26,13 @@ export default function CarsPage() {
     );
   };
 
-  // البحث والفلترة
   const filteredCars = cars.filter((car) => {
     const search = searchTerm.toLowerCase();
 
     const matchesSearch =
       car.name.toLowerCase().includes(search) ||
-      car.office.toLowerCase().includes(search) ||
-      car.city.toLowerCase().includes(search);
+      car.office[lang].toLowerCase().includes(search) ||
+      car.city[lang].toLowerCase().includes(search);
 
     const matchesStatus =
       selectedStatus === "all" || car.status === selectedStatus;
@@ -39,22 +42,20 @@ export default function CarsPage() {
 
   return (
     <div className="space-y-6">
-      {/* العنوان */}
       <div>
         <h2 className="text-2xl font-bold text-forest">
-          إدارة السيارات
+          {t.title}
         </h2>
 
         <p className="mt-2 text-sm text-sage">
-          عرض وإدارة السيارات المسجلة في منصة MOVE
+          {t.subtitle}
         </p>
       </div>
 
-      {/* البحث والفلترة */}
       <div className="rounded-2xl border border-stone bg-white p-4">
         <input
           type="text"
-          placeholder="ابحث عن سيارة أو مكتب أو مدينة..."
+          placeholder={t.search}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-sm outline-none transition focus:border-forest"
@@ -69,7 +70,7 @@ export default function CarsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            الكل
+            {t.all}
           </button>
 
           <button
@@ -80,7 +81,7 @@ export default function CarsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            متاحة
+            {t.available}
           </button>
 
           <button
@@ -91,7 +92,7 @@ export default function CarsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            محجوزة
+            {t.booked}
           </button>
 
           <button
@@ -102,7 +103,7 @@ export default function CarsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            بانتظار الموافقة
+            {t.pending}
           </button>
 
           <button
@@ -113,12 +114,11 @@ export default function CarsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            معطّلة
+            {t.disabled}
           </button>
         </div>
       </div>
 
-      {/* بطاقات السيارات */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filteredCars.map((car) => (
           <div
@@ -130,18 +130,17 @@ export default function CarsPage() {
             </h3>
 
             <p className="mt-2 text-sm text-sage">
-              المكتب: {car.office}
+              {t.office}: {car.office[lang]}
             </p>
 
             <p className="mt-1 text-sm text-sage">
-              المدينة: {car.city}
+              {t.city}: {car.city[lang]}
             </p>
 
             <p className="mt-3 font-semibold text-forest">
-              {car.price.toLocaleString("en-US")} ل.س / اليوم
+              {car.price.toLocaleString(lang === "ar" ? "ar-SY" : "en-US")} {t.perDay}
             </p>
 
-            {/* حالة السيارة */}
             <span
               className={`mt-4 inline-block rounded-full px-3 py-1 text-xs font-semibold ${
                 car.status === "available"
@@ -153,16 +152,9 @@ export default function CarsPage() {
                       : "bg-red-100 text-red-700"
               }`}
             >
-              {car.status === "available"
-                ? "متاحة"
-                : car.status === "booked"
-                  ? "محجوزة"
-                  : car.status === "pending"
-                    ? "بانتظار الموافقة"
-                    : "معطّلة"}
+              {t.status[car.status]}
             </span>
 
-            {/* زر التفعيل والتعطيل */}
             <button
               onClick={() => toggleCarStatus(car.id)}
               className={`mt-4 w-full rounded-xl px-4 py-2 text-sm font-semibold transition ${
@@ -171,18 +163,15 @@ export default function CarsPage() {
                   : "border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
               }`}
             >
-              {car.status === "disabled"
-                ? "تفعيل السيارة"
-                : "تعطيل السيارة"}
+              {car.status === "disabled" ? t.activate : t.deactivate}
             </button>
           </div>
         ))}
 
-        {/* لا توجد نتائج */}
         {filteredCars.length === 0 && (
           <div className="col-span-full rounded-2xl border border-stone bg-white p-8 text-center">
             <p className="text-sm text-sage">
-              لا توجد سيارات مطابقة للبحث أو الفلترة.
+              {t.noResults}
             </p>
           </div>
         )}

@@ -23,6 +23,10 @@ import {
 } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
 import { listReviewsForCar } from '@/features/platform/platformService'
+import {
+  isOfficeVerificationCurrent,
+  isVehicleVerificationCurrent,
+} from '@/features/verification/services/verificationRules'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
@@ -57,7 +61,10 @@ export default function PublicCarDetailsPage() {
   const reviews = listReviewsForCar(car.id)
   const rentHref = `/rent/${car.id}`
   const loginHref = `/login?redirect=${encodeURIComponent(rentHref)}`
-  const canRent = car.status === 'available'
+  const canRent =
+    car.status === 'available' &&
+    isOfficeVerificationCurrent(data.verificationRequests, car.officeId) &&
+    isVehicleVerificationCurrent(data.verificationRequests, car)
 
   return (
     <div className="pb-24 pt-28">

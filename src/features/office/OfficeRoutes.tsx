@@ -11,6 +11,7 @@ import OfficeReturn from '@/features/office/pages/OfficeReturn'
 import OfficeContract from '@/features/office/pages/OfficeContract'
 import OfficeContractsPage from '@/features/platform/pages/OfficeContractsPage'
 import OfficeScenarioPage from '@/features/scenario/pages/OfficeScenarioPage'
+import OfficeVerificationPage from '@/features/office/pages/OfficeVerificationPage'
 
 export function OfficeRoutes() {
   return (
@@ -22,6 +23,7 @@ export function OfficeRoutes() {
         <Route path="branches" element={<OfficeBranches />} />
         <Route path="requests" element={<OfficeRequests />} />
         <Route path="contracts" element={<OfficeContractsPage />} />
+        <Route path="verification" element={<OfficeVerificationPage />} />
         <Route path="scenario" element={<OfficeScenarioPage />} />
         <Route path="bookings/:bookingId" element={<OfficeBookingDetails />} />
         <Route path="bookings/:bookingId/handover" element={<OfficeHandover />} />

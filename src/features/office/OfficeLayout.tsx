@@ -22,6 +22,7 @@ export function OfficeLayout() {
     { to: '/office/cars', label: t.layout.cars, end: false },
     { to: '/office/branches', label: t.layout.branches, end: false },
     { to: '/office/requests', label: t.layout.requests, end: false },
+    { to: '/office/verification', label: t.layout.verification, end: false },
     { to: '/office/contracts', label: t.layout.contracts, end: false },
   ]
 

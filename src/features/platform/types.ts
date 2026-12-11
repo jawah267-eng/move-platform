@@ -1,4 +1,5 @@
 import type { UserRole } from '@/features/auth/types'
+import type { VerificationRequest } from '@/features/verification/types/verification'
 
 /** Bilingual copy stored with every platform record. */
 export type LocalizedText = {
@@ -13,7 +14,7 @@ export type IdentityStatus =
   | 'REJECTED'
   | 'EXPIRED'
 
-export type IdentityDocumentKind = 'national_id' | 'driving_licence' | 'selfie'
+export type IdentityDocumentKind = 'national_id' | 'driving_licence' | 'passport' | 'selfie'
 
 export type IdentityDocument = {
   kind: IdentityDocumentKind
@@ -240,6 +241,7 @@ export type PlatformState = {
   payments: PlatformPayment[]
   notifications: PlatformNotification[]
   reviews: PlatformReview[]
+  verificationRequests: VerificationRequest[]
 }
 
 export type IdentityActionResult = {

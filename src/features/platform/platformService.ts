@@ -17,6 +17,13 @@ import type {
   PlatformUser,
   PriceSnapshot,
 } from '@/features/platform/types'
+import type { VerificationRequest } from '@/features/verification/types/verification'
+import {
+  getLatestTenantVerification,
+  isOfficeVerificationCurrent,
+  isVerificationApproved,
+  isVehicleVerificationCurrent,
+} from '@/features/verification/services/verificationRules'
 
 const STORAGE_KEY = 'aera.platform.v1'
 const STORAGE_VERSION = 1
@@ -48,11 +55,51 @@ function readStorage(): PlatformState | null {
   }
 }
 
+function normalizeVerificationRequests(
+  requests: VerificationRequest[],
+): VerificationRequest[] {
+  return requests.map((request) => {
+    if (request.details.kind !== 'vehicle' || request.details.plate) return request
+    return {
+      ...request,
+      details: { ...request.details, plate: request.details.registrationNumber },
+    }
+  })
+}
+
 function getState(): PlatformState {
   if (state) return state
   const stored = readStorage()
-  state = stored ?? createSeedState()
-  if (!stored) writeStorage(state)
+  if (stored) {
+    const seed = createSeedState()
+    const storedRequests = Array.isArray(stored.verificationRequests)
+      ? stored.verificationRequests
+      : seed.verificationRequests
+    const migratedOfficeFleet = seed.verificationRequests.filter(
+      (request) =>
+        request.kind === 'vehicle' &&
+        request.entityId.startsWith('veh_') &&
+        !storedRequests.some((storedRequest) => storedRequest.id === request.id),
+    )
+    const normalizedRequests = normalizeVerificationRequests([
+      ...storedRequests,
+      ...migratedOfficeFleet,
+    ])
+    state = {
+      ...stored,
+      verificationRequests: normalizedRequests,
+    }
+    if (
+      !Array.isArray(stored.verificationRequests) ||
+      migratedOfficeFleet.length > 0 ||
+      normalizedRequests.some((request, index) => request !== storedRequests[index])
+    ) {
+      writeStorage(state)
+    }
+  } else {
+    state = createSeedState()
+    writeStorage(state)
+  }
   return state
 }
 
@@ -82,6 +129,82 @@ export function getPlatformState(): PlatformState {
 
 export function resetPlatform(): void {
   commit(createSeedState())
+}
+
+export function saveVerificationRequest(
+  request: VerificationRequest,
+  identity?: PlatformUser['identity'],
+): void {
+  const base = getState()
+  const requests = base.verificationRequests ?? []
+  const exists = requests.some((item) => item.id === request.id)
+  const nextRequests = exists
+    ? requests.map((item) => (item.id === request.id ? request : item))
+    : [...requests, request]
+  const users = identity
+    ? base.users.map((user) =>
+        user.id === request.entityId ? { ...user, identity } : user,
+      )
+    : base.users
+  const lastEvent = request.history[request.history.length - 1]
+  let notification: PlatformNotification | undefined
+  if (lastEvent?.action === 'SUBMITTED' || lastEvent?.action === 'RESUBMITTED') {
+    const requestKind = {
+      office: { en: 'rental office', ar: 'مكتب تأجير' },
+      vehicle: { en: 'vehicle', ar: 'مركبة' },
+      syrian_tenant: { en: 'Syrian tenant', ar: 'مستأجر سوري' },
+      foreign_tenant: { en: 'foreign tenant', ar: 'مستأجر أجنبي' },
+    }[request.kind]
+    notification = addNotification(base, {
+      userId: 'usr_demo_admin',
+      role: 'admin',
+      title: { en: 'New verification request', ar: 'طلب تحقق جديد' },
+      body: {
+        en: `${request.applicantName} submitted a ${requestKind.en} verification request.`,
+        ar: `قدّم ${request.applicantName} طلب تحقق لمراجعة ${requestKind.ar}.`,
+      },
+      href: '/admin/verifications',
+    })
+  } else if (
+    lastEvent?.action === 'APPROVED' ||
+    lastEvent?.action === 'REJECTED' ||
+    lastEvent?.action === 'RESUBMISSION_REQUESTED'
+  ) {
+    const role = request.kind === 'syrian_tenant' || request.kind === 'foreign_tenant'
+      ? 'renter'
+      : 'office'
+    const title =
+      request.status === 'APPROVED'
+        ? { en: 'Verification approved', ar: 'تم اعتماد التحقق' }
+        : request.status === 'REQUIRES_RESUBMISSION'
+          ? { en: 'Documents need updating', ar: 'المستندات بحاجة إلى تحديث' }
+          : { en: 'Verification update', ar: 'تحديث التحقق' }
+    notification = addNotification(base, {
+      userId: request.applicantId,
+      role,
+      title,
+      body:
+        request.status === 'APPROVED'
+          ? {
+              en: 'Your verification request was approved.',
+              ar: 'تم اعتماد طلب التحقق الخاص بك.',
+            }
+          : {
+              en: request.rejectionReason ?? 'Your verification request was not approved.',
+              ar: request.rejectionReason ?? 'لم تتم الموافقة على طلب التحقق.',
+            },
+      href: role === 'renter' ? '/account/verification' : '/office/verification',
+    })
+  }
+  commit(
+    touch(base, {
+      verificationRequests: nextRequests,
+      users,
+      notifications: notification
+        ? [...base.notifications, notification]
+        : base.notifications,
+    }),
+  )
 }
 
 function touch(base: PlatformState, patch: Partial<PlatformState>): PlatformState {
@@ -341,6 +464,8 @@ export type RentalEligibilityIssue =
   | 'identity_pending'
   | 'identity_rejected'
   | 'identity_expired'
+  | 'office_not_verified'
+  | 'vehicle_not_verified'
   | 'car_unavailable'
   | 'car_under_maintenance'
   | 'dates_invalid'
@@ -365,6 +490,26 @@ export function checkRentalEligibility(input: {
   else if (input.identityStatus === 'REJECTED') issues.push('identity_rejected')
   else if (input.identityStatus === 'EXPIRED') issues.push('identity_expired')
   else if (input.identityStatus !== 'VERIFIED') issues.push('identity_not_verified')
+
+  const base = getState()
+  const tenantVerification = getLatestTenantVerification(base.verificationRequests, input.userId)
+  if (!isVerificationApproved(tenantVerification)) {
+    if (tenantVerification?.status === 'PENDING_REVIEW' || tenantVerification?.status === 'PENDING_EXTERNAL_VERIFICATION' || tenantVerification?.status === 'VERIFICATION_SUCCESSFUL') {
+      if (!issues.includes('identity_pending')) issues.push('identity_pending')
+    } else if (tenantVerification?.status === 'REJECTED' || tenantVerification?.status === 'REQUIRES_RESUBMISSION' || tenantVerification?.status === 'VERIFICATION_FAILED') {
+      if (!issues.includes('identity_rejected')) issues.push('identity_rejected')
+    } else if (tenantVerification?.status === 'EXPIRED') {
+      if (!issues.includes('identity_expired')) issues.push('identity_expired')
+    } else if (!issues.includes('identity_not_verified')) {
+      issues.push('identity_not_verified')
+    }
+  }
+  if (!isOfficeVerificationCurrent(base.verificationRequests, input.car.officeId)) {
+    issues.push('office_not_verified')
+  }
+  if (!isVehicleVerificationCurrent(base.verificationRequests, input.car)) {
+    issues.push('vehicle_not_verified')
+  }
 
   if (input.car.status === 'maintenance') issues.push('car_under_maintenance')
   else if (input.car.status !== 'available') issues.push('car_unavailable')

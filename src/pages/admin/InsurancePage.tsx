@@ -1,15 +1,20 @@
 import { insuranceData } from "../../data/adminData";
 import { useState } from "react";
+import { useCopy, useI18n } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export default function InsurancePage() {
+  const t = useCopy().platform.admin.management.insurance;
+  const { lang } = useI18n();
+  useDocumentTitle(t.title);
   const [insurance, setInsurance] = useState(insuranceData);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const totalCompanies = insurance.length;
   const filteredInsurance = insurance.filter((item) => {
     const matchesSearch =
-      item.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.plan.toLowerCase().includes(searchTerm.toLowerCase());
+      item.company[lang].toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.plan[lang].toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesStatus =
       selectedStatus === "all" || item.status === selectedStatus;
@@ -37,32 +42,32 @@ export default function InsurancePage() {
   ).length;
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-forest">إدارة التأمين</h2>
+        <h2 className="text-2xl font-bold text-forest">{t.title}</h2>
 
         <p className="mt-2 text-sm text-sage">
-          عرض وإدارة شركات وباقات التأمين في منصة MOVE
+          {t.subtitle}
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">كل الشركات</p>
+          <p className="text-sm text-sage">{t.allCompanies}</p>
           <p className="mt-2 text-2xl font-bold text-forest">
             {totalCompanies}
           </p>
         </div>
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">الشركات الفعّالة</p>
+          <p className="text-sm text-sage">{t.activeCompanies}</p>
           <p className="mt-2 text-2xl font-bold text-green-700">
             {activeCompanies}
           </p>
         </div>
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">بانتظار الموافقة</p>
+          <p className="text-sm text-sage">{t.pending}</p>
           <p className="mt-2 text-2xl font-bold text-amber-600">
             {pendingCompanies}
           </p>
@@ -71,7 +76,7 @@ export default function InsurancePage() {
       <div className="rounded-2xl border border-stone bg-white p-4">
         <input
           type="text"
-          placeholder="ابحثي عن شركة أو باقة تأمين..."
+          placeholder={t.search}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-sm text-ink outline-none transition focus:border-forest"
@@ -85,7 +90,7 @@ export default function InsurancePage() {
                 : "border border-stone bg-linen text-sage hover:bg-sand"
             }`}
           >
-            الكل
+            {t.all}
           </button>
 
           <button
@@ -96,7 +101,7 @@ export default function InsurancePage() {
                 : "border border-stone bg-linen text-sage hover:bg-sand"
             }`}
           >
-            فعّالة
+            {t.active}
           </button>
 
           <button
@@ -107,7 +112,7 @@ export default function InsurancePage() {
                 : "border border-stone bg-linen text-sage hover:bg-sand"
             }`}
           >
-            بانتظار الموافقة
+            {t.pending}
           </button>
 
           <button
@@ -118,7 +123,7 @@ export default function InsurancePage() {
                 : "border border-stone bg-linen text-sage hover:bg-sand"
             }`}
           >
-            معطّلة
+            {t.disabled}
           </button>
         </div>
       </div>
@@ -128,9 +133,9 @@ export default function InsurancePage() {
             key={item.id}
             className="rounded-2xl border border-stone bg-white p-5"
           >
-            <h3 className="text-lg font-bold text-forest">{item.company}</h3>
+            <h3 className="text-lg font-bold text-forest">{item.company[lang]}</h3>
 
-            <p className="mt-2 text-sm text-sage">{item.plan}</p>
+            <p className="mt-2 text-sm text-sage">{item.plan[lang]}</p>
             <span
               className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-medium ${
                 item.status === "active"
@@ -140,24 +145,20 @@ export default function InsurancePage() {
                     : "bg-red-100 text-red-700"
               }`}
             >
-              {item.status === "active"
-                ? "فعّالة"
-                : item.status === "pending"
-                  ? "بانتظار الموافقة"
-                  : "معطّلة"}
+              {t.status[item.status]}
             </span>
 
-            <p className="mt-4 text-sm text-ink">التغطية: {item.coverage}</p>
+            <p className="mt-4 text-sm text-ink">{t.coverage}: {item.coverage[lang]}</p>
             <p className="mt-2 text-sm text-red-700">
-              الاستثناءات: {item.exclusions}
+              {t.exclusions}: {item.exclusions[lang]}
             </p>
 
             <p className="mt-2 text-sm text-ink">
-              السعر: {item.price.toLocaleString("en-US")} ل.س
+              {t.price}: {item.price.toLocaleString(lang === "ar" ? "ar-SY" : "en-US")} {t.currency}
             </p>
 
             <p className="mt-2 text-sm text-ink">
-              مبلغ التحمل: {item.deductible.toLocaleString("en-US")} ل.س
+              {t.deductible}: {item.deductible.toLocaleString(lang === "ar" ? "ar-SY" : "en-US")} {t.currency}
             </p>
             <button
               onClick={() => toggleInsuranceStatus(item.id)}
@@ -167,7 +168,7 @@ export default function InsurancePage() {
                   : "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
               }`}
             >
-              {item.status === "disabled" ? "تفعيل الشركة" : "تعطيل الشركة"}
+              {item.status === "disabled" ? t.enable : t.disable}
             </button>
           </div>
         ))}

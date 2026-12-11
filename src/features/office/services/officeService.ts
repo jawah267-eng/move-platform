@@ -2,6 +2,11 @@ import { mockBookings } from '@/features/office/data/mockBookings'
 import { mockBranches } from '@/features/office/data/mockBranches'
 import { mockOffice } from '@/features/office/data/mockOffice'
 import { mockVehicles } from '@/features/office/data/mockVehicles'
+import { getPlatformState } from '@/features/platform/platformService'
+import {
+  isOfficeFleetVehicleVerificationCurrent,
+  isOfficeVerificationCurrent,
+} from '@/features/verification/services/verificationRules'
 import type {
   Branch,
   BranchInput,
@@ -169,6 +174,27 @@ function assertCanWithdraw(
   }
 }
 
+function assertOfficeVerified(): void {
+  const platform = getPlatformState()
+  if (!isOfficeVerificationCurrent(platform.verificationRequests, mockOffice.id)) {
+    throw new OfficeRuleError('office_verification_required')
+  }
+}
+
+function assertVehicleVerified(vehicle: OfficeVehicle): void {
+  assertOfficeVerified()
+  const platform = getPlatformState()
+  if (
+    !isOfficeFleetVehicleVerificationCurrent(
+      platform.verificationRequests,
+      mockOffice.id,
+      vehicle,
+    )
+  ) {
+    throw new OfficeRuleError('vehicle_verification_required')
+  }
+}
+
 async function updateVehicle(
   id: string,
   patch: Partial<Pick<OfficeVehicle, 'hidden' | 'status' | 'dailyRate'>>,
@@ -176,6 +202,13 @@ async function updateVehicle(
   await wait()
   const store = readStore()
   const vehicle = findById(store.vehicles, id)
+  if (
+    patch.hidden === false ||
+    patch.status === 'available' ||
+    patch.status === 'rented'
+  ) {
+    assertVehicleVerified(vehicle)
+  }
   // Only changes that withdraw the car are blocked; price edits stay allowed.
   assertCanWithdraw(store, id, patch.hidden ?? false, patch.status ?? 'available')
   Object.assign(vehicle, patch)
@@ -244,8 +277,18 @@ export const officeService = {
       vehicle = findById(store.vehicles, id)
       assertCanWithdraw(store, id, false, input.status)
       Object.assign(vehicle, input)
+      if (!isOfficeFleetVehicleVerificationCurrent(getPlatformState().verificationRequests, mockOffice.id, vehicle)) {
+        vehicle.hidden = true
+        vehicle.status = 'maintenance'
+      }
     } else {
-      vehicle = { ...input, id: nextId('veh'), hidden: false, createdAt: now() }
+      vehicle = {
+        ...input,
+        id: nextId('veh'),
+        hidden: true,
+        status: 'maintenance',
+        createdAt: now(),
+      }
       store.vehicles.push(vehicle)
     }
 
@@ -283,6 +326,7 @@ export const officeService = {
     const store = readStore()
     const booking = findById(store.bookings, id)
     if (booking.status !== 'pending') throw new OfficeRuleError('not_pending')
+    assertVehicleVerified(findById(store.vehicles, booking.vehicleId))
 
     const conflict = store.bookings.some(
       (other) =>
@@ -326,6 +370,7 @@ export const officeService = {
 
     // The car may still be out on an overdue rental or in the workshop.
     const vehicle = findById(store.vehicles, booking.vehicleId)
+    assertVehicleVerified(vehicle)
     if (vehicle.status === 'maintenance' || hasActiveBooking(store, vehicle.id)) {
       throw new OfficeRuleError('vehicle_unavailable')
     }

@@ -55,6 +55,8 @@ export type OfficeRuleCode =
   | 'booking_not_completed'
   | 'dispute_draft_exists'
   | 'description_required'
+  | 'office_verification_required'
+  | 'vehicle_verification_required'
 
 export type Branch = {
   id: string

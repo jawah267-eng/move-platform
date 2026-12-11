@@ -12,6 +12,7 @@ import type {
   PlatformState,
   PlatformUser,
 } from '@/features/platform/types'
+import { createSeedVerificationRequests } from '@/features/verification/data/seedVerificationRequests'
 
 const L = (en: string, ar: string): LocalizedText => ({ en, ar })
 
@@ -124,11 +125,11 @@ export const seedUsers: PlatformUser[] = [
     createdAt: '2026-10-14T08:00:00+03:00',
     active: true,
     identity: {
-      status: 'REJECTED',
+      status: 'PENDING',
       submittedAt: '2026-12-04T14:10:00+03:00',
-      reviewedAt: '2026-12-05T11:30:00+03:00',
-      reviewer: 'AERA Admin',
-      rejectionReason: 'The driving licence photo was blurred and the expiry date could not be read.',
+      reviewedAt: null,
+      reviewer: null,
+      rejectionReason: null,
       expiresAt: null,
       documents: [
         { kind: 'national_id', fileName: 'omar-id.pdf', uploadedAt: '2026-12-04T14:10:00+03:00' },
@@ -758,6 +759,11 @@ export function createSeedState(): PlatformState {
       body: { ...item.body },
     })),
     reviews: seedReviews.map((item) => ({ ...item, body: { ...item.body } })),
+    verificationRequests: createSeedVerificationRequests({
+      users: seedUsers,
+      offices: seedOffices,
+      cars: seedCars,
+    }),
   }
 }
 

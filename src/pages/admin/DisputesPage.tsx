@@ -1,8 +1,14 @@
 
 import { useState } from "react";
 import { disputesData } from "../../data/adminData";
+import { useCopy, useI18n } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { formatDate } from "@/features/platform/components/pills";
 
 export default function DisputesPage() {
+  const t = useCopy().platform.admin.management.disputes;
+  const { lang } = useI18n();
+  useDocumentTitle(t.title);
   const [disputes, setDisputes] = useState(disputesData);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
@@ -26,9 +32,9 @@ export default function DisputesPage() {
     const matchesSearch =
       dispute.disputeNumber.toLowerCase().includes(search) ||
       dispute.bookingId.toLowerCase().includes(search) ||
-      dispute.complainant.toLowerCase().includes(search) ||
-      dispute.respondent.toLowerCase().includes(search) ||
-      dispute.reason.toLowerCase().includes(search);
+      dispute.complainant[lang].toLowerCase().includes(search) ||
+      dispute.respondent[lang].toLowerCase().includes(search) ||
+      dispute.reason[lang].toLowerCase().includes(search);
 
     const matchesStatus =
       selectedStatus === "all" || dispute.status === selectedStatus;
@@ -56,43 +62,41 @@ export default function DisputesPage() {
   return (
     <div className="space-y-6">
 
-      {/* العنوان */}
       <div>
         <h2 className="text-2xl font-bold text-forest">
-          إدارة النزاعات
+          {t.title}
         </h2>
 
         <p className="mt-2 text-sm text-sage">
-          متابعة النزاعات والشكاوى بين المستأجرين ومكاتب التأجير
+          {t.subtitle}
         </p>
       </div>
 
-      {/* الإحصائيات */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">إجمالي النزاعات</p>
+          <p className="text-sm text-sage">{t.total}</p>
           <p className="mt-3 text-3xl font-bold text-forest">
             {totalDisputes}
           </p>
         </div>
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">قيد المراجعة</p>
+          <p className="text-sm text-sage">{t.pending}</p>
           <p className="mt-3 text-3xl font-bold text-yellow-600">
             {pendingCount}
           </p>
         </div>
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">قيد المعالجة</p>
+          <p className="text-sm text-sage">{t.processing}</p>
           <p className="mt-3 text-3xl font-bold text-blue-600">
             {processingCount}
           </p>
         </div>
 
         <div className="rounded-2xl border border-stone bg-white p-5">
-          <p className="text-sm text-sage">تمت المعالجة</p>
+          <p className="text-sm text-sage">{t.resolved}</p>
           <p className="mt-3 text-3xl font-bold text-green-600">
             {resolvedCount}
           </p>
@@ -100,12 +104,11 @@ export default function DisputesPage() {
 
       </div>
 
-      {/* البحث والفلترة */}
       <div className="rounded-2xl border border-stone bg-white p-4">
 
         <input
           type="text"
-          placeholder="ابحث برقم النزاع أو الحجز أو اسم أحد الأطراف..."
+          placeholder={t.search}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-sm outline-none transition focus:border-forest"
@@ -114,11 +117,11 @@ export default function DisputesPage() {
         <div className="mt-4 flex flex-wrap gap-2">
 
           {[
-            { value: "all", label: "الكل" },
-            { value: "pending", label: "قيد المراجعة" },
-            { value: "processing", label: "قيد المعالجة" },
-            { value: "resolved", label: "تمت المعالجة" },
-            { value: "rejected", label: "مرفوضة" },
+            { value: "all", label: t.all },
+            { value: "pending", label: t.pending },
+            { value: "processing", label: t.processing },
+            { value: "resolved", label: t.resolved },
+            { value: "rejected", label: t.rejected },
           ].map((filter) => (
             <button
               key={filter.value}
@@ -136,22 +139,21 @@ export default function DisputesPage() {
         </div>
       </div>
 
-      {/* جدول النزاعات */}
       <div className="overflow-x-auto rounded-2xl border border-stone bg-white">
 
-        <table className="w-full min-w-[950px] text-right text-sm">
+        <table className="w-full min-w-[950px] text-start text-sm">
 
           <thead className="bg-linen text-sage">
             <tr>
-              <th className="p-4">رقم النزاع</th>
-              <th className="p-4">رقم الحجز</th>
-              <th className="p-4">مقدم الشكوى</th>
-              <th className="p-4">الطرف الآخر</th>
-              <th className="p-4">سبب النزاع</th>
-              <th className="p-4">تاريخ التقديم</th>
-              <th className="p-4">الأولوية</th>
-              <th className="p-4">الحالة</th>
-              <th className="p-4">التفاصيل</th>
+              <th className="p-4">{t.number}</th>
+              <th className="p-4">{t.booking}</th>
+              <th className="p-4">{t.complainant}</th>
+              <th className="p-4">{t.respondent}</th>
+              <th className="p-4">{t.reason}</th>
+              <th className="p-4">{t.submitted}</th>
+              <th className="p-4">{t.priority}</th>
+              <th className="p-4">{t.status}</th>
+              <th className="p-4">{t.details}</th>
             </tr>
           </thead>
 
@@ -167,13 +169,13 @@ export default function DisputesPage() {
 
                 <td className="p-4">{dispute.bookingId}</td>
 
-                <td className="p-4">{dispute.complainant}</td>
+                <td className="p-4">{dispute.complainant[lang]}</td>
 
-                <td className="p-4">{dispute.respondent}</td>
+                <td className="p-4">{dispute.respondent[lang]}</td>
 
-                <td className="p-4">{dispute.reason}</td>
+                <td className="p-4">{dispute.reason[lang]}</td>
 
-                <td className="p-4">{dispute.submittedAt}</td>
+                <td className="p-4">{formatDate(dispute.submittedAt, lang)}</td>
 
                 <td className="p-4">
                   <span
@@ -186,10 +188,10 @@ export default function DisputesPage() {
                     }`}
                   >
                     {dispute.priority === "high"
-                      ? "عالية"
+                      ? t.high
                       : dispute.priority === "medium"
-                        ? "متوسطة"
-                        : "منخفضة"}
+                        ? t.medium
+                        : t.low}
                   </span>
                 </td>
 
@@ -201,10 +203,10 @@ export default function DisputesPage() {
                     }
                     className="rounded-lg border border-stone bg-linen px-3 py-2 text-xs text-forest outline-none focus:border-forest"
                   >
-                    <option value="pending">قيد المراجعة</option>
-                    <option value="processing">قيد المعالجة</option>
-                    <option value="resolved">تمت المعالجة</option>
-                    <option value="rejected">مرفوض</option>
+                    <option value="pending">{t.statusOptions.pending}</option>
+                    <option value="processing">{t.statusOptions.processing}</option>
+                    <option value="resolved">{t.statusOptions.resolved}</option>
+                    <option value="rejected">{t.statusOptions.rejected}</option>
                   </select>
                 </td>
 
@@ -213,7 +215,7 @@ export default function DisputesPage() {
                     onClick={() => setSelectedDisputeId(dispute.id)}
                     className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-white transition hover:bg-olive"
                   >
-                    عرض التفاصيل
+                    {t.viewDetails}
                   </button>
                 </td>
               </tr>
@@ -225,7 +227,7 @@ export default function DisputesPage() {
                   colSpan={9}
                   className="p-8 text-center text-sm text-sage"
                 >
-                  لا توجد نزاعات مطابقة للبحث أو الفلترة.
+                  {t.noResults}
                 </td>
               </tr>
             )}
@@ -234,24 +236,22 @@ export default function DisputesPage() {
         </table>
       </div>
 
-      {/* نافذة تفاصيل النزاع */}
       {selectedDispute && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
 
           <div
-            dir="rtl"
             className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
 
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-xl font-bold text-forest">
-                تفاصيل النزاع
+                {t.detailsTitle}
               </h3>
 
               <button
                 onClick={() => setSelectedDisputeId(null)}
                 className="rounded-lg px-3 py-2 text-lg text-sage transition hover:bg-linen"
-                aria-label="إغلاق"
+                aria-label={t.close}
               >
                 ✕
               </button>
@@ -260,58 +260,58 @@ export default function DisputesPage() {
             <div className="mt-6 space-y-4">
 
               <div>
-                <p className="text-xs text-sage">رقم النزاع</p>
+                <p className="text-xs text-sage">{t.number}</p>
                 <p className="mt-1 font-semibold text-forest">
                   {selectedDispute.disputeNumber}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">رقم الحجز</p>
+                <p className="text-xs text-sage">{t.booking}</p>
                 <p className="mt-1 font-medium text-ink">
                   {selectedDispute.bookingId}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">مقدم الشكوى</p>
+                <p className="text-xs text-sage">{t.complainant}</p>
                 <p className="mt-1 font-medium text-ink">
-                  {selectedDispute.complainant}
+                  {selectedDispute.complainant[lang]}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">الطرف الآخر</p>
+                <p className="text-xs text-sage">{t.respondent}</p>
                 <p className="mt-1 font-medium text-ink">
-                  {selectedDispute.respondent}
+                  {selectedDispute.respondent[lang]}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">السيارة</p>
+                <p className="text-xs text-sage">{t.car}</p>
                 <p className="mt-1 font-medium text-ink">
                   {selectedDispute.car}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">سبب النزاع</p>
+                <p className="text-xs text-sage">{t.reason}</p>
                 <p className="mt-1 font-medium text-ink">
-                  {selectedDispute.reason}
+                  {selectedDispute.reason[lang]}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">تفاصيل الشكوى</p>
+                <p className="text-xs text-sage">{t.complaintDetails}</p>
                 <p className="mt-2 rounded-xl bg-linen p-4 text-sm leading-7 text-ink">
-                  {selectedDispute.description}
+                  {selectedDispute.description[lang]}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-sage">تاريخ تقديم الشكوى</p>
+                <p className="text-xs text-sage">{t.submittedAt}</p>
                 <p className="mt-1 font-medium text-ink">
-                  {selectedDispute.submittedAt}
+                  {formatDate(selectedDispute.submittedAt, lang)}
                 </p>
               </div>
 
@@ -321,7 +321,7 @@ export default function DisputesPage() {
               onClick={() => setSelectedDisputeId(null)}
               className="mt-6 w-full rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-white transition hover:bg-olive"
             >
-              إغلاق
+              {t.close}
             </button>
 
           </div>

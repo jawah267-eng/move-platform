@@ -8,8 +8,12 @@ import {
   Bell,
   Save,
 } from "lucide-react";
+import { useCopy } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export default function SettingsPage() {
+  const t = useCopy().platform.admin.management.settings;
+  useDocumentTitle(t.title);
   const [settings, setSettings] = useState({
     platformName: "MOVE",
     description: "منصة متكاملة لتأجير السيارات",
@@ -44,18 +48,16 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6" dir="rtl">
-      {/* Page Header */}
+    <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold text-forest">
-          إعدادات المنصة
+          {t.title}
         </h2>
         <p className="mt-2 text-sm text-sage">
-          إدارة وتخصيص إعدادات منصة MOVE
+          {t.subtitle}
         </p>
       </div>
 
-      {/* General Settings */}
       <section className="rounded-2xl border border-stone bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-linen p-3 text-forest">
@@ -64,10 +66,10 @@ export default function SettingsPage() {
 
           <div>
             <h3 className="font-bold text-forest">
-              الإعدادات العامة
+              {t.general}
             </h3>
             <p className="mt-1 text-xs text-sage">
-              المعلومات الأساسية للمنصة
+              {t.generalDescription}
             </p>
           </div>
         </div>
@@ -75,7 +77,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div>
             <label className="mb-2 block text-sm font-medium text-ink">
-              اسم المنصة
+              {t.platformName}
             </label>
             <input
               type="text"
@@ -89,11 +91,11 @@ export default function SettingsPage() {
 
           <div>
             <label className="mb-2 block text-sm font-medium text-ink">
-              المدينة الرئيسية
+              {t.mainCity}
             </label>
             <input
               type="text"
-              value={settings.city}
+              value={settings.city === "اللاذقية" ? t.defaultCity : settings.city}
               onChange={(e) =>
                 updateSetting("city", e.target.value)
               }
@@ -103,11 +105,11 @@ export default function SettingsPage() {
 
           <div className="md:col-span-2">
             <label className="mb-2 block text-sm font-medium text-ink">
-              وصف المنصة
+              {t.platformDescription}
             </label>
             <textarea
               rows={3}
-              value={settings.description}
+              value={settings.description === "منصة متكاملة لتأجير السيارات" ? t.defaultDescription : settings.description}
               onChange={(e) =>
                 updateSetting("description", e.target.value)
               }
@@ -117,7 +119,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Contact Settings */}
       <section className="rounded-2xl border border-stone bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-linen p-3 text-forest">
@@ -126,10 +127,10 @@ export default function SettingsPage() {
 
           <div>
             <h3 className="font-bold text-forest">
-              معلومات التواصل
+              {t.contact}
             </h3>
             <p className="mt-1 text-xs text-sage">
-              بيانات التواصل مع إدارة المنصة
+              {t.contactDescription}
             </p>
           </div>
         </div>
@@ -137,7 +138,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div>
             <label className="mb-2 block text-sm font-medium text-ink">
-              البريد الإلكتروني
+              {t.email}
             </label>
             <input
               type="email"
@@ -151,7 +152,7 @@ export default function SettingsPage() {
 
           <div>
             <label className="mb-2 block text-sm font-medium text-ink">
-              رقم الهاتف
+              {t.phone}
             </label>
             <input
               type="text"
@@ -165,7 +166,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Booking Settings */}
       <section className="rounded-2xl border border-stone bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-linen p-3 text-forest">
@@ -174,10 +174,10 @@ export default function SettingsPage() {
 
           <div>
             <h3 className="font-bold text-forest">
-              إعدادات الحجوزات
+              {t.bookings}
             </h3>
             <p className="mt-1 text-xs text-sage">
-              التحكم بسياسات الحجز والإلغاء
+              {t.bookingsDescription}
             </p>
           </div>
         </div>
@@ -185,7 +185,7 @@ export default function SettingsPage() {
         <div className="space-y-5">
           <div>
             <label className="mb-2 block text-sm font-medium text-ink">
-              مهلة تأكيد الحجز
+              {t.confirmationPeriod}
             </label>
 
             <select
@@ -195,20 +195,20 @@ export default function SettingsPage() {
               }
               className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-sm outline-none focus:border-forest md:max-w-sm"
             >
-              <option value="12">12 ساعة</option>
-              <option value="24">24 ساعة</option>
-              <option value="48">48 ساعة</option>
-              <option value="72">72 ساعة</option>
+              <option value="12">{t.hours.replace("{count}", "12")}</option>
+              <option value="24">{t.hours.replace("{count}", "24")}</option>
+              <option value="48">{t.hours.replace("{count}", "48")}</option>
+              <option value="72">{t.hours.replace("{count}", "72")}</option>
             </select>
           </div>
 
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-linen p-4">
             <div>
               <p className="text-sm font-medium text-ink">
-                السماح بإلغاء الحجوزات
+                {t.allowCancellation}
               </p>
               <p className="mt-1 text-xs text-sage">
-                السماح للمستخدم بإلغاء الحجز وفق سياسة المنصة
+                {t.cancellationDescription}
               </p>
             </div>
 
@@ -224,7 +224,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Verification Settings */}
       <section className="rounded-2xl border border-stone bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-linen p-3 text-forest">
@@ -233,10 +232,10 @@ export default function SettingsPage() {
 
           <div>
             <h3 className="font-bold text-forest">
-              إعدادات التحقق
+              {t.verification}
             </h3>
             <p className="mt-1 text-xs text-sage">
-              التحكم بإجراءات التحقق من الحسابات
+              {t.verificationDescription}
             </p>
           </div>
         </div>
@@ -245,10 +244,10 @@ export default function SettingsPage() {
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-linen p-4">
             <div>
               <p className="text-sm font-medium text-ink">
-                التحقق من هوية المستأجر
+                {t.renterVerification}
               </p>
               <p className="mt-1 text-xs text-sage">
-                طلب التحقق من هوية المستخدم قبل إتمام الحجز
+                {t.renterVerificationDescription}
               </p>
             </div>
 
@@ -265,10 +264,10 @@ export default function SettingsPage() {
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-linen p-4">
             <div>
               <p className="text-sm font-medium text-ink">
-                التحقق من مكاتب التأجير
+                {t.officeVerification}
               </p>
               <p className="mt-1 text-xs text-sage">
-                مراجعة بيانات المكتب قبل تفعيله على المنصة
+                {t.officeVerificationDescription}
               </p>
             </div>
 
@@ -284,7 +283,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Notifications Settings */}
       <section className="rounded-2xl border border-stone bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-xl bg-linen p-3 text-forest">
@@ -293,10 +291,10 @@ export default function SettingsPage() {
 
           <div>
             <h3 className="font-bold text-forest">
-              إعدادات الإشعارات
+              {t.notifications}
             </h3>
             <p className="mt-1 text-xs text-sage">
-              التحكم بأنواع الإشعارات التي تستقبلها الإدارة
+              {t.notificationsDescription}
             </p>
           </div>
         </div>
@@ -304,18 +302,18 @@ export default function SettingsPage() {
         <div className="space-y-4">
           {[
             {
-              label: "إشعارات البريد الإلكتروني",
-              description: "استقبال الإشعارات عبر البريد الإلكتروني",
+              label: t.emailNotifications,
+              description: t.emailNotificationsDescription,
               field: "emailNotifications",
             },
             {
-              label: "إشعارات الحجوزات",
-              description: "التنبيه عند إنشاء حجز جديد",
+              label: t.bookingNotifications,
+              description: t.bookingNotificationsDescription,
               field: "bookingNotifications",
             },
             {
-              label: "إشعارات النزاعات",
-              description: "التنبيه عند تسجيل نزاع جديد",
+              label: t.disputeNotifications,
+              description: t.disputeNotificationsDescription,
               field: "disputeNotifications",
             },
           ].map((item) => (
@@ -347,19 +345,18 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Save Button */}
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
         <button
           onClick={handleSave}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-forest px-6 py-3 text-sm font-semibold text-white transition hover:bg-olive sm:w-auto"
         >
           <Save size={18} />
-          حفظ التغييرات
+          {t.save}
         </button>
 
         {saved && (
           <p className="text-sm font-medium text-green-700">
-            تم حفظ التغييرات بنجاح (تجريبي).
+            {t.saved}
           </p>
         )}
       </div>

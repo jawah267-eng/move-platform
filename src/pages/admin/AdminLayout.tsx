@@ -17,13 +17,14 @@ import {
 } from 'lucide-react'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useAuth } from '@/features/auth/AuthContext'
-import { useCopy } from '@/i18n/context'
+import { useI18n } from '@/i18n/context'
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
   const { user, signOut } = useAuth()
-  const t = useCopy().platform.adminLayout
+  const { copy, dir } = useI18n()
+  const t = copy.platform.adminLayout
 
   const navItems = [
     { label: t.nav.dashboard, path: '/admin', icon: LayoutDashboard },
@@ -56,8 +57,8 @@ export default function AdminLayout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 end-0 z-50 flex w-64 flex-col bg-forest text-linen shadow-xl transition-transform duration-300 lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : 'translate-x-full rtl:-translate-x-full lg:translate-x-0'
+        className={`fixed inset-y-0 right-0 z-50 flex w-64 flex-col bg-forest text-linen shadow-xl transition-transform duration-300 lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
         }`}
       >
         <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
@@ -131,7 +132,7 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <main className="min-h-screen lg:me-64">
+      <main dir={dir} className="min-h-screen lg:mr-64">
         <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between border-b border-stone bg-linen px-4 shadow-sm sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button

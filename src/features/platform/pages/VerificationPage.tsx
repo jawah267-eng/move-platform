@@ -1,132 +1,245 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  FileText,
-  ShieldCheck,
-  Upload,
-  X,
-} from 'lucide-react'
+import { useState, type ChangeEvent } from 'react'
+import { AlertCircle, CheckCircle2, Clock, FileText, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { useToast } from '@/components/ui/Toast'
 import { AccountTabs } from '@/features/platform/components/AccountTabs'
-import { IdentityStatusPill, usePlatformFormatters } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
-import { submitIdentity } from '@/features/platform/platformService'
-import type {
-  IdentityDocument,
-  IdentityDocumentKind,
-  IdentityStatus,
-} from '@/features/platform/types'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useToast } from '@/components/ui/Toast'
+import {
+  getLatestTenantVerification,
+  isVerificationApproved,
+} from '@/features/verification/services/verificationRules'
+import {
+  getVerificationDocumentPreview,
+  registerVerificationDocument,
+  releaseVerificationDocumentPreview,
+  submitVerification,
+} from '@/features/verification/services/verificationService'
+import type {
+  VerificationDocument,
+  VerificationDocumentKind,
+  VerificationRequest,
+} from '@/features/verification/types/verification'
 import { useI18n } from '@/i18n/context'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
-const documentKinds: IdentityDocumentKind[] = ['national_id', 'driving_licence', 'selfie']
+type TenantKind = 'syrian_tenant' | 'foreign_tenant'
 
-const statusIcon: Record<IdentityStatus, typeof ShieldCheck> = {
-  NOT_VERIFIED: AlertTriangle,
-  PENDING: Clock,
-  VERIFIED: ShieldCheck,
-  REJECTED: AlertTriangle,
-  EXPIRED: AlertTriangle,
+type FormFields = {
+  fullName: string
+  nationality: string
+  dateOfBirth: string
+  nationalIdNumber: string
+  passportNumber: string
+  passportExpiresAt: string
+  drivingLicenseNumber: string
+  drivingLicenseExpiresAt: string
 }
 
-const statusTone: Record<IdentityStatus, string> = {
-  NOT_VERIFIED: 'border-ink/10 bg-stone/30',
-  PENDING: 'border-amber-300/70 bg-amber-50/70',
-  VERIFIED: 'border-sage/30 bg-sage/[0.08]',
-  REJECTED: 'border-red-300/70 bg-red-50/70',
-  EXPIRED: 'border-red-300/70 bg-red-50/70',
-}
-
-const statusIconTone: Record<IdentityStatus, string> = {
-  NOT_VERIFIED: 'bg-ink/10 text-ink/50',
-  PENDING: 'bg-amber-200/70 text-amber-800',
-  VERIFIED: 'bg-sage/15 text-sage',
-  REJECTED: 'bg-red-200/70 text-red-800',
-  EXPIRED: 'bg-red-200/70 text-red-800',
+function isReadOnly(request: VerificationRequest | undefined): boolean {
+  return Boolean(
+    request &&
+      (isVerificationApproved(request) ||
+        request.status === 'PENDING_REVIEW' ||
+        request.status === 'PENDING_EXTERNAL_VERIFICATION' ||
+        request.status === 'VERIFICATION_SUCCESSFUL'),
+  )
 }
 
 export default function VerificationPage() {
   const { user } = useAuth()
   const { data } = usePlatform()
   const { copy: t } = useI18n()
-  const { date } = usePlatformFormatters()
   const { toast } = useToast()
-
+  const accountCopy = t.platform.account.identity
+  const formCopy = accountCopy.form
+  const verificationCopy = t.platform.admin.verificationSystem
   const platformUser = data.users.find((item) => item.id === user?.id)
-  const status: IdentityStatus = platformUser?.identity.status ?? 'NOT_VERIFIED'
+  const latest = user
+    ? getLatestTenantVerification(data.verificationRequests, user.id)
+    : undefined
+  const initialKind: TenantKind =
+    latest?.kind === 'foreign_tenant' ? 'foreign_tenant' : 'syrian_tenant'
 
-  const [documents, setDocuments] = useState<IdentityDocument[]>(
-    () => platformUser?.identity.documents ?? [],
+  const [kind, setKind] = useState<TenantKind>(initialKind)
+  const [fields, setFields] = useState<FormFields>(() => {
+    const details = latest?.details
+    if (details?.kind === 'syrian_tenant') {
+      return {
+        fullName: details.fullName,
+        nationality: 'Syrian',
+        dateOfBirth: details.dateOfBirth,
+        nationalIdNumber: details.nationalIdNumber,
+        passportNumber: '',
+        passportExpiresAt: '',
+        drivingLicenseNumber: '',
+        drivingLicenseExpiresAt: '',
+      }
+    }
+    if (details?.kind === 'foreign_tenant') {
+      return {
+        fullName: details.fullName,
+        nationality: details.nationality,
+        dateOfBirth: '',
+        nationalIdNumber: '',
+        passportNumber: details.passportNumber,
+        passportExpiresAt: details.passportExpiresAt,
+        drivingLicenseNumber: details.drivingLicenseNumber,
+        drivingLicenseExpiresAt: details.drivingLicenseExpiresAt,
+      }
+    }
+    return {
+      fullName: user?.name ?? '',
+      nationality: '',
+      dateOfBirth: '',
+      nationalIdNumber: '',
+      passportNumber: '',
+      passportExpiresAt: '',
+      drivingLicenseNumber: '',
+      drivingLicenseExpiresAt: '',
+    }
+  })
+  const [documents, setDocuments] = useState<VerificationDocument[]>(
+    () => latest?.documents ?? [],
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useDocumentTitle(t.platform.account.identity.title)
+  useDocumentTitle(accountCopy.title)
 
-  const hasRequired = useMemo(
-    () =>
-      documents.some((document) => document.kind === 'national_id') &&
-      documents.some((document) => document.kind === 'driving_licence'),
-    [documents],
+  const requiredKinds: VerificationDocumentKind[] =
+    kind === 'syrian_tenant'
+      ? ['national_id']
+      : ['passport', 'driving_license']
+  const readOnly = isReadOnly(latest)
+  const needsFreshDocuments = Boolean(latest && !readOnly)
+  const hasRequiredDocuments = requiredKinds.every((requiredKind) =>
+    documents.some(
+      (document) =>
+        document.kind === requiredKind &&
+        (!needsFreshDocuments || getVerificationDocumentPreview(document.id) !== null),
+    ),
   )
+  const statusLabel = latest
+    ? verificationCopy.statuses[latest.status]
+    : verificationCopy.statuses.NOT_SUBMITTED
+  const statusTone = latest
+    ? latest.status === 'APPROVED'
+      ? 'border-sage/30 bg-sage/[0.08]'
+      : latest.status === 'REJECTED' ||
+          latest.status === 'REQUIRES_RESUBMISSION' ||
+          latest.status === 'VERIFICATION_FAILED' ||
+          latest.status === 'EXPIRED'
+        ? 'border-red-300/70 bg-red-50/70'
+        : 'border-amber-300/70 bg-amber-50/70'
+    : 'border-ink/10 bg-stone/30'
 
-  const readOnly = status === 'VERIFIED' || status === 'PENDING'
-  const Icon = statusIcon[status]
+  const updateField = (key: keyof FormFields, value: string) => {
+    setFields((current) => ({ ...current, [key]: value }))
+  }
 
-  const handleFile = (kind: IdentityDocumentKind) => (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
+  const changeKind = (nextKind: TenantKind) => {
+    if (nextKind === kind) return
+    documents.forEach((document) => releaseVerificationDocumentPreview(document.id))
+    setDocuments([])
+    setKind(nextKind)
     setError('')
-    setDocuments((current) => [
-      ...current.filter((document) => document.kind !== kind),
-      { kind, fileName: file.name, uploadedAt: new Date().toISOString() },
-    ])
+    setFields((current) => ({
+      ...current,
+      nationality: nextKind === 'syrian_tenant' ? 'Syrian' : '',
+      dateOfBirth: '',
+      nationalIdNumber: '',
+      passportNumber: '',
+      passportExpiresAt: '',
+      drivingLicenseNumber: '',
+      drivingLicenseExpiresAt: '',
+    }))
   }
 
-  const removeDocument = (kind: IdentityDocumentKind) => {
-    setDocuments((current) => current.filter((document) => document.kind !== kind))
-  }
+  const handleFile =
+    (documentKind: VerificationDocumentKind) =>
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0]
+      event.target.value = ''
+      if (!file) return
+      const registered = registerVerificationDocument(file, documentKind)
+      if (!registered.ok) {
+        setError(
+          registered.code === 'file_too_large'
+            ? formCopy.fileTooLarge
+            : formCopy.unsupportedFile,
+        )
+        return
+      }
+      const existing = documents.find((document) => document.kind === documentKind)
+      if (existing) releaseVerificationDocumentPreview(existing.id)
+      setDocuments((current) => [
+        ...current.filter((document) => document.kind !== documentKind),
+        registered.document,
+      ])
+      setError('')
+    }
 
-  const handleSubmit = () => {
-    if (!user) return
-    if (!hasRequired) {
-      setError(t.platform.account.identity.docsRequired)
+  const submit = () => {
+    if (!user || !hasRequiredDocuments) {
+      setError(formCopy.requiredFields)
       return
     }
     setBusy(true)
     setError('')
-    const result = submitIdentity(user.id, documents)
+    const details =
+      kind === 'syrian_tenant'
+        ? {
+            kind,
+            userId: user.id,
+            fullName: fields.fullName,
+            nationality: 'Syrian' as const,
+            nationalIdNumber: fields.nationalIdNumber,
+            dateOfBirth: fields.dateOfBirth,
+          }
+        : {
+            kind,
+            userId: user.id,
+            fullName: fields.fullName,
+            nationality: fields.nationality,
+            passportNumber: fields.passportNumber,
+            passportExpiresAt: fields.passportExpiresAt,
+            drivingLicenseNumber: fields.drivingLicenseNumber,
+            drivingLicenseExpiresAt: fields.drivingLicenseExpiresAt,
+          }
+    const result = submitVerification({
+      kind,
+      entityId: user.id,
+      applicantId: user.id,
+      applicantName: user.name,
+      details,
+      documents,
+    })
     setBusy(false)
     if (!result.ok) {
       setError(
-        result.code === 'already_verified'
-          ? t.platform.account.identity.alreadyVerified
-          : t.platform.account.identity.docsRequired,
+        result.code === 'already_approved'
+          ? accountCopy.alreadyVerified
+          : result.code === 'missing_documents'
+            ? formCopy.requiredFields
+            : formCopy.requiredFields,
       )
       return
     }
     toast({
-      title: t.platform.account.identity.submitSuccess,
-      description: t.platform.account.identity.submitSuccessBody,
+      title: accountCopy.submitSuccess,
+      description: accountCopy.submitSuccessBody,
     })
   }
 
   return (
     <div className="pb-24 pt-28">
       <div className="container-page">
-        <div className="max-w-2xl">
+        <div className="max-w-3xl">
           <h1 className="font-display text-4xl leading-none text-ink sm:text-5xl">
-            {t.platform.account.identity.title}
+            {accountCopy.title}
           </h1>
-          <p className="mt-3 text-sm leading-7 text-ink/55">
-            {t.platform.account.identity.subtitle}
-          </p>
+          <p className="mt-3 text-sm leading-7 text-ink/55">{accountCopy.subtitle}</p>
         </div>
 
         <div className="mt-8">
@@ -135,77 +248,54 @@ export default function VerificationPage() {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.72fr)]">
           <div className="space-y-6">
-            <section
-              className={`rounded-[1.75rem] border p-6 ${statusTone[status]}`}
-              aria-live="polite"
-            >
+            <section className={`rounded-[1.75rem] border p-6 ${statusTone}`} aria-live="polite">
               <div className="flex items-start gap-4">
-                <span
-                  className={`inline-flex size-12 shrink-0 items-center justify-center rounded-2xl ${statusIconTone[status]}`}
-                >
-                  <Icon className="size-6" aria-hidden="true" />
+                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-sage">
+                  {latest?.status === 'APPROVED' ? (
+                    <ShieldCheck className="size-6" aria-hidden="true" />
+                  ) : latest && isReadOnly(latest) ? (
+                    <Clock className="size-6" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="size-6" aria-hidden="true" />
+                  )}
                 </span>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-2xl text-ink">
-                      {t.platform.account.identity.statusTitle}
-                    </h2>
-                    <IdentityStatusPill status={status} />
+                    <h2 className="font-display text-2xl text-ink">{accountCopy.statusTitle}</h2>
+                    <span className="rounded-full bg-white/75 px-3 py-1 text-[10px] font-semibold text-ink/70">
+                      {statusLabel}
+                    </span>
                   </div>
                   <p className="mt-2 text-[13px] leading-7 text-ink/65">
-                    {t.platform.account.identity.statusBody[status]}
+                    {accountCopy.statusBody[platformUser?.identity.status ?? 'NOT_VERIFIED']}
                   </p>
-
                   <dl className="mt-4 grid gap-2 text-[12px] sm:grid-cols-2">
-                    {platformUser?.identity.submittedAt && (
+                    {latest?.submittedAt && (
                       <div>
-                        <dt className="text-ink/40">{t.platform.account.identity.submittedAt}</dt>
-                        <dd className="text-ink/70">{date(platformUser.identity.submittedAt)}</dd>
+                        <dt className="text-ink/40">{accountCopy.submittedAt}</dt>
+                        <dd className="text-ink/70">{new Date(latest.submittedAt).toLocaleDateString()}</dd>
                       </div>
                     )}
-                    {platformUser?.identity.reviewedAt && (
+                    {latest?.reviewer && (
                       <div>
-                        <dt className="text-ink/40">{t.platform.account.identity.reviewedAt}</dt>
-                        <dd className="text-ink/70">{date(platformUser.identity.reviewedAt)}</dd>
-                      </div>
-                    )}
-                    {platformUser?.identity.reviewer && (
-                      <div>
-                        <dt className="text-ink/40">{t.platform.account.identity.reviewer}</dt>
-                        <dd className="text-ink/70">{platformUser.identity.reviewer}</dd>
-                      </div>
-                    )}
-                    {platformUser?.identity.expiresAt && (
-                      <div>
-                        <dt className="text-ink/40">{t.platform.account.identity.expiresAt}</dt>
-                        <dd className="text-ink/70">{date(platformUser.identity.expiresAt)}</dd>
+                        <dt className="text-ink/40">{accountCopy.reviewer}</dt>
+                        <dd className="text-ink/70">{latest.reviewer}</dd>
                       </div>
                     )}
                   </dl>
-
-                  {platformUser?.identity.rejectionReason && (
-                    <div className="mt-4 rounded-xl border border-red-300/60 bg-red-50 px-4 py-3">
-                      <p className="text-[10px] uppercase tracking-[0.14em] text-red-700/70">
-                        {t.platform.account.identity.rejectionReason}
-                      </p>
-                      <p className="mt-1 text-[12px] leading-6 text-red-800">
-                        {platformUser.identity.rejectionReason}
-                      </p>
-                    </div>
-                  )}
-
-                  {status === 'PENDING' && (
-                    <p className="mt-4 flex items-center gap-2 text-[11px] text-amber-800">
-                      <Clock className="size-3.5" aria-hidden="true" />
-                      {t.platform.account.identity.pendingNote}
+                  {latest?.rejectionReason && (
+                    <p className="mt-4 rounded-xl border border-red-300/60 bg-red-50 px-4 py-3 text-xs leading-6 text-red-800">
+                      {latest.rejectionReason}
                     </p>
                   )}
-                  {status === 'VERIFIED' && platformUser?.identity.reviewedAt && (
+                  {latest?.status === 'APPROVED' && isVerificationApproved(latest) && (
                     <p className="mt-4 flex items-center gap-2 text-[11px] text-sage">
                       <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                      {t.platform.account.identity.verifiedOn.replace(
+                      {accountCopy.verifiedOn.replace(
                         '{date}',
-                        date(platformUser.identity.reviewedAt),
+                        latest.reviewedAt
+                          ? new Date(latest.reviewedAt).toLocaleDateString()
+                          : '',
                       )}
                     </p>
                   )}
@@ -214,19 +304,94 @@ export default function VerificationPage() {
             </section>
 
             <section className="rounded-[1.75rem] border border-ink/10 bg-linen p-6">
-              <h2 className="font-display text-2xl text-ink">
-                {t.platform.account.identity.documentsTitle}
-              </h2>
-              <p className="mt-2 text-[12px] leading-6 text-ink/55">
-                {t.platform.account.identity.documentsBody}
-              </p>
+              <h2 className="font-display text-2xl text-ink">{accountCopy.documentsTitle}</h2>
+              <p className="mt-2 text-[12px] leading-6 text-ink/55">{accountCopy.documentsBody}</p>
+
+              {!readOnly && (
+                <label className="mt-5 block">
+                  <span className="mb-1.5 block text-[11px] font-medium text-ink/65">
+                    {formCopy.nationalityType}
+                  </span>
+                  <select
+                    value={kind}
+                    onChange={(event) => changeKind(event.target.value as TenantKind)}
+                    className="h-11 w-full rounded-xl border border-ink/15 bg-ivory px-3 text-sm text-ink outline-none focus:border-forest"
+                  >
+                    <option value="syrian_tenant">{formCopy.syrian}</option>
+                    <option value="foreign_tenant">{formCopy.foreign}</option>
+                  </select>
+                </label>
+              )}
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <Field
+                  label={formCopy.fullName}
+                  value={fields.fullName}
+                  disabled={readOnly}
+                  onChange={(value) => updateField('fullName', value)}
+                />
+                {kind === 'foreign_tenant' && (
+                  <Field
+                    label={formCopy.nationality}
+                    value={fields.nationality}
+                    disabled={readOnly}
+                    onChange={(value) => updateField('nationality', value)}
+                  />
+                )}
+                {kind === 'syrian_tenant' ? (
+                  <>
+                    <Field
+                      label={formCopy.nationalIdNumber}
+                      value={fields.nationalIdNumber}
+                      disabled={readOnly}
+                      onChange={(value) => updateField('nationalIdNumber', value)}
+                    />
+                    <Field
+                      label={formCopy.dateOfBirth}
+                      value={fields.dateOfBirth}
+                      type="date"
+                      disabled={readOnly}
+                      onChange={(value) => updateField('dateOfBirth', value)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Field
+                      label={formCopy.passportNumber}
+                      value={fields.passportNumber}
+                      disabled={readOnly}
+                      onChange={(value) => updateField('passportNumber', value)}
+                    />
+                    <Field
+                      label={formCopy.passportExpiresAt}
+                      value={fields.passportExpiresAt}
+                      type="date"
+                      disabled={readOnly}
+                      onChange={(value) => updateField('passportExpiresAt', value)}
+                    />
+                    <Field
+                      label={formCopy.drivingLicenseNumber}
+                      value={fields.drivingLicenseNumber}
+                      disabled={readOnly}
+                      onChange={(value) => updateField('drivingLicenseNumber', value)}
+                    />
+                    <Field
+                      label={formCopy.drivingLicenseExpiresAt}
+                      value={fields.drivingLicenseExpiresAt}
+                      type="date"
+                      disabled={readOnly}
+                      onChange={(value) => updateField('drivingLicenseExpiresAt', value)}
+                    />
+                  </>
+                )}
+              </div>
 
               <ul className="mt-5 space-y-3">
-                {documentKinds.map((kind) => {
-                  const document = documents.find((item) => item.kind === kind)
+                {requiredKinds.map((documentKind) => {
+                  const document = documents.find((item) => item.kind === documentKind)
                   return (
                     <li
-                      key={kind}
+                      key={documentKind}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/10 bg-ivory px-4 py-3"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -235,118 +400,93 @@ export default function VerificationPage() {
                         </span>
                         <div className="min-w-0">
                           <p className="text-[13px] font-medium text-ink">
-                            {t.platform.account.identity.documentNames[kind]}
+                            {verificationCopy.documentKinds[documentKind]}
                           </p>
                           <p className="truncate text-[11px] text-ink/45">
-                            {document
-                              ? t.platform.account.identity.fileLabel
-                                  .replace('{name}', document.fileName)
-                                  .replace('{date}', date(document.uploadedAt))
-                              : t.platform.account.identity.noDocuments}
+                            {document?.fileName ?? accountCopy.noDocuments}
                           </p>
                         </div>
                       </div>
-
                       {!readOnly && (
-                        <div className="flex items-center gap-2">
+                        <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-ink/15 px-3 text-[11px] font-medium text-ink/65 hover:border-ink/35 hover:text-ink">
+                          {formCopy.chooseFile}
                           <input
                             type="file"
-                            accept="image/*,.pdf"
+                            accept="application/pdf,image/jpeg,image/png,image/webp"
                             className="sr-only"
-                            id={`document-${kind}`}
-                            onChange={handleFile(kind)}
+                            onChange={handleFile(documentKind)}
                           />
-                          <label
-                            htmlFor={`document-${kind}`}
-                            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-ink/15 px-3 text-[11px] font-medium text-ink/65 transition hover:border-ink/35 hover:text-ink"
-                          >
-                            <Upload className="size-3.5" aria-hidden="true" />
-                            {t.platform.account.identity.addDocument.replace(
-                              '{document}',
-                              t.platform.account.identity.documentNames[kind],
-                            )}
-                          </label>
-                          {document && (
-                            <button
-                              type="button"
-                              onClick={() => removeDocument(kind)}
-                              aria-label={t.platform.account.identity.removeDocument.replace(
-                                '{document}',
-                                t.platform.account.identity.documentNames[kind],
-                              )}
-                              className="inline-flex size-9 items-center justify-center rounded-full text-ink/35 transition hover:bg-red-50 hover:text-red-700"
-                            >
-                              <X className="size-4" aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
+                        </label>
                       )}
                     </li>
                   )
                 })}
               </ul>
 
-              {error && (
-                <p role="alert" className="mt-4 text-[12px] text-red-700">
-                  {error}
+              {!readOnly && (
+                <p className="mt-3 text-[11px] leading-5 text-ink/45">{formCopy.fileHint}</p>
+              )}
+              {needsFreshDocuments && documents.some(
+                (document) => getVerificationDocumentPreview(document.id) === null,
+              ) && (
+                <p className="mt-2 text-[11px] leading-5 text-amber-800">
+                  {verificationCopy.noPreview}
                 </p>
               )}
+              {error && <p role="alert" className="mt-4 text-[12px] text-red-700">{error}</p>}
 
               {!readOnly && (
                 <Button
                   type="button"
-                  size="lg"
-                  disabled={busy || !hasRequired}
-                  onClick={handleSubmit}
-                  className="mt-5 w-full sm:w-auto"
+                  onClick={submit}
+                  disabled={busy || !hasRequiredDocuments}
+                  className="mt-5"
                 >
-                  {busy
-                    ? t.platform.account.identity.submitting
-                    : status === 'REJECTED' || status === 'EXPIRED'
-                      ? t.platform.account.identity.resubmit
-                      : t.platform.account.identity.submit}
+                  {busy ? accountCopy.submitting : latest ? accountCopy.resubmit : accountCopy.submit}
                 </Button>
-              )}
-
-              {status === 'VERIFIED' && (
-                <div className="mt-5 rounded-xl border border-sage/25 bg-sage/[0.06] px-4 py-3">
-                  <p className="flex items-center gap-2 text-[12px] font-medium text-sage">
-                    <ShieldCheck className="size-4" aria-hidden="true" />
-                    {t.platform.account.identity.lockedTitle}
-                  </p>
-                  <p className="mt-1 text-[11px] leading-6 text-ink/55">
-                    {t.platform.account.identity.lockedBody}
-                  </p>
-                </div>
               )}
             </section>
           </div>
 
-          <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-            <div className="rounded-[1.75rem] border border-ink/10 bg-forest p-6 text-ivory">
-              <ShieldCheck className="size-6 text-ivory/70" aria-hidden="true" />
-              <h2 className="mt-4 font-display text-2xl">{t.platform.account.identity.privacyNote.split('.')[0]}</h2>
-              <p className="mt-3 text-[12px] leading-6 text-ivory/60">
-                {t.platform.account.identity.privacyNote}
+          <aside className="space-y-4">
+            <p className="rounded-2xl border border-sage/15 bg-white p-5 text-[12px] leading-6 text-ink/55">
+              {accountCopy.privacyNote}
+            </p>
+            {!readOnly && (
+              <p className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-[11px] leading-6 text-amber-900">
+                {formCopy.demoHint}
               </p>
-            </div>
-            <div className="rounded-[1.75rem] border border-ink/10 bg-linen p-6">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-ink/40">
-                {t.platform.common.simulatedNote}
-              </p>
-              <p className="mt-2 text-[12px] leading-6 text-ink/55">
-                {t.platform.account.identity.documentsBody}
-              </p>
-              <Link
-                to="/cars"
-                className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-medium text-forest transition hover:text-copper"
-              >
-                {t.platform.account.browseCars}
-              </Link>
-            </div>
+            )}
           </aside>
         </div>
       </div>
     </div>
+  )
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  disabled = false,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  type?: 'text' | 'date'
+  disabled?: boolean
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[11px] font-medium text-ink/65">{label}</span>
+      <input
+        type={type}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 w-full rounded-xl border border-ink/15 bg-ivory px-3 text-sm text-ink outline-none focus:border-forest disabled:opacity-70"
+      />
+    </label>
   )
 }

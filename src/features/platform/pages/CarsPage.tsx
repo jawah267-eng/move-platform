@@ -13,6 +13,10 @@ import { Button } from '@/components/ui/Button'
 import { CarPhoto } from '@/features/platform/components/CarPhoto'
 import { CarStatusPill, money } from '@/features/platform/components/pills'
 import { usePlatform } from '@/features/platform/PlatformContext'
+import {
+  isOfficeVerificationCurrent,
+  isVehicleVerificationCurrent,
+} from '@/features/verification/services/verificationRules'
 import type { CarCategory, Transmission } from '@/features/platform/types'
 import { useI18n } from '@/i18n/context'
 import { cn } from '@/lib/cn'
@@ -42,6 +46,12 @@ export default function CarsPage() {
   const cars = useMemo(() => {
     const query = search.trim().toLowerCase()
     const filtered = data.cars.filter((car) => {
+      if (
+        !isOfficeVerificationCurrent(data.verificationRequests, car.officeId) ||
+        !isVehicleVerificationCurrent(data.verificationRequests, car)
+      ) {
+        return false
+      }
       const office = officesById.get(car.officeId)
       const haystack = [
         car.make,
@@ -77,7 +87,16 @@ export default function CarsPage() {
         }
       }
     })
-  }, [data.cars, officesById, search, category, transmission, availableOnly, sort])
+  }, [
+    data.cars,
+    data.verificationRequests,
+    officesById,
+    search,
+    category,
+    transmission,
+    availableOnly,
+    sort,
+  ])
 
   const hasFilters =
     search.trim() !== '' || category !== 'all' || transmission !== 'all' || availableOnly

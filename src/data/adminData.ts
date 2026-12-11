@@ -1,4 +1,34 @@
 
+import type { LocalizedText } from "../features/platform/types";
+
+const L = (en: string, ar: string): LocalizedText => ({ en, ar });
+type OfficeRecord = {
+  id: number;
+  name: LocalizedText;
+  city: LocalizedText;
+  phone: string;
+  status: "pending" | "active" | "disabled";
+};
+type CarRecord = {
+  id: number;
+  name: string;
+  model: string;
+  office: LocalizedText;
+  city: LocalizedText;
+  price: number;
+  status: "available" | "booked" | "pending" | "disabled";
+};
+type InsuranceRecord = {
+  id: number;
+  company: LocalizedText;
+  plan: LocalizedText;
+  coverage: LocalizedText;
+  deductible: number;
+  price: number;
+  status: "active" | "pending" | "disabled";
+  exclusions: LocalizedText;
+};
+
 export const adminStats = [
   {
     id: 1,
@@ -45,32 +75,32 @@ export const adminStats = [
 export const recentBookings = [
   {
     id: 'BK-1001',
-    customer: 'أحمد محمد',
-    office: 'مكتب الساحل',
+    customer: L('Ahmad Mohammad', 'أحمد محمد'),
+    office: L('Coast Office', 'مكتب الساحل'),
     car: 'Toyota Camry 2023',
     date: '2026-12-08',
     status: 'confirmed',
   },
   {
     id: 'BK-1002',
-    customer: 'سارة خالد',
-    office: 'مكتب المدينة',
+    customer: L('Sara Khaled', 'سارة خالد'),
+    office: L('City Office', 'مكتب المدينة'),
     car: 'Hyundai Elantra 2022',
     date: '2026-12-08',
     status: 'pending',
   },
   {
     id: 'BK-1003',
-    customer: 'محمد علي',
-    office: 'مكتب الأمان',
+    customer: L('Mohammad Ali', 'محمد علي'),
+    office: L('Al Aman Office', 'مكتب الأمان'),
     car: 'Kia Sportage 2024',
     date: '2026-12-07',
     status: 'completed',
   },
   {
     id: 'BK-1004',
-    customer: 'نور حسن',
-    office: 'مكتب الساحل',
+    customer: L('Noor Hassan', 'نور حسن'),
+    office: L('Coast Office', 'مكتب الساحل'),
     car: 'Mercedes C200 2023',
     date: '2026-12-06',
     status: 'cancelled',
@@ -159,36 +189,36 @@ export const usersData = [
 }
 
 ]
-export const officesData = [
+export const officesData: OfficeRecord[] = [
   {
     id: 1,
-    name: 'مكتب الأمل للتأجير',
-    city: 'اللاذقية',
+    name: L('Al Amal Rental Office', 'مكتب الأمل للتأجير'),
+    city: L('Latakia', 'اللاذقية'),
     phone: '0991234567',
     status: 'pending',
   },
   {
     id: 2,
-    name: 'مكتب الطريق',
-    city: 'دمشق',
+    name: L('Al Tariq Office', 'مكتب الطريق'),
+    city: L('Damascus', 'دمشق'),
     phone: '0997654321',
     status: 'active',
   },
   {
     id: 3,
-    name: 'مكتب الساحل',
-    city: 'طرطوس',
+    name: L('Coast Office', 'مكتب الساحل'),
+    city: L('Tartus', 'طرطوس'),
     phone: '0994567890',
     status: 'disabled',
   },
 ]
-export const carsData = [
+export const carsData: CarRecord[] = [
   {
     id: 1,
     name: 'Toyota Camry',
     model: '2023',
-    office: 'مكتب الأمل للتأجير',
-    city: 'اللاذقية',
+    office: L('Al Amal Rental Office', 'مكتب الأمل للتأجير'),
+    city: L('Latakia', 'اللاذقية'),
     price: 250000,
     status: 'available',
   },
@@ -196,8 +226,8 @@ export const carsData = [
     id: 2,
     name: 'Hyundai Elantra',
     model: '2022',
-    office: 'مكتب الطريق',
-    city: 'دمشق',
+    office: L('Al Tariq Office', 'مكتب الطريق'),
+    city: L('Damascus', 'دمشق'),
     price: 200000,
     status: 'booked',
   },
@@ -205,8 +235,8 @@ export const carsData = [
     id: 3,
     name: 'Kia Sportage',
     model: '2024',
-    office: 'مكتب الساحل',
-    city: 'طرطوس',
+    office: L('Coast Office', 'مكتب الساحل'),
+    city: L('Tartus', 'طرطوس'),
     price: 300000,
     status: 'pending',
   },
@@ -214,8 +244,8 @@ export const carsData = [
     id: 4,
     name: 'Mercedes C200',
     model: '2023',
-    office: 'مكتب الأمل للتأجير',
-    city: 'اللاذقية',
+    office: L('Al Amal Rental Office', 'مكتب الأمل للتأجير'),
+    city: L('Latakia', 'اللاذقية'),
     price: 450000,
     status: 'disabled',
   },
@@ -223,8 +253,8 @@ export const carsData = [
     id: 5,
     name: 'Nissan Sunny',
     model: '2021',
-    office: 'مكتب الطريق',
-    city: 'دمشق',
+    office: L('Al Tariq Office', 'مكتب الطريق'),
+    city: L('Damascus', 'دمشق'),
     price: 180000,
     status: 'available',
   },
@@ -235,11 +265,14 @@ export const disputesData = [
     id: 1,
     disputeNumber: 'DSP-1001',
     bookingId: 'BK-1001',
-    complainant: 'أحمد محمد',
-    respondent: 'مكتب الساحل',
+    complainant: L('Ahmad Mohammad', 'أحمد محمد'),
+    respondent: L('Coast Office', 'مكتب الساحل'),
     car: 'Toyota Camry 2023',
-    reason: 'ضرر في السيارة',
-    description: 'المستأجر أفاد بوجود ضرر في السيارة بعد استلامها، والمكتب ينفي مسؤوليته عن الضرر.',
+    reason: L('Vehicle damage', 'ضرر في السيارة'),
+    description: L(
+      'The renter reported damage after collecting the car, while the office denies responsibility.',
+      'أفاد المستأجر بوجود ضرر في السيارة بعد استلامها، وينفي المكتب مسؤوليته عنه.',
+    ),
     submittedAt: '2026-12-08',
     status: 'pending',
     priority: 'high',
@@ -248,11 +281,14 @@ export const disputesData = [
     id: 2,
     disputeNumber: 'DSP-1002',
     bookingId: 'BK-1002',
-    complainant: 'سارة خالد',
-    respondent: 'مكتب المدينة',
+    complainant: L('Sara Khaled', 'سارة خالد'),
+    respondent: L('City Office', 'مكتب المدينة'),
     car: 'Hyundai Elantra 2022',
-    reason: 'خلاف حول مبلغ التأمين',
-    description: 'يوجد خلاف بين المستأجرة والمكتب حول المبلغ الذي يجب إعادته من التأمين.',
+    reason: L('Disagreement over the deposit', 'خلاف حول مبلغ التأمين'),
+    description: L(
+      'The renter and office disagree about how much of the deposit should be refunded.',
+      'يوجد خلاف بين المستأجرة والمكتب حول المبلغ الواجب إعادته من التأمين.',
+    ),
     submittedAt: '2026-12-07',
     status: 'processing',
     priority: 'medium',
@@ -261,11 +297,14 @@ export const disputesData = [
     id: 3,
     disputeNumber: 'DSP-1003',
     bookingId: 'BK-1003',
-    complainant: 'محمد علي',
-    respondent: 'مكتب الأمان',
+    complainant: L('Mohammad Ali', 'محمد علي'),
+    respondent: L('Al Aman Office', 'مكتب الأمان'),
     car: 'Kia Sportage 2024',
-    reason: 'عدم الالتزام بشروط العقد',
-    description: 'المستأجر يشتكي من عدم التزام المكتب ببعض الشروط المتفق عليها في العقد.',
+    reason: L('Failure to meet contract terms', 'عدم الالتزام بشروط العقد'),
+    description: L(
+      'The renter says the office did not meet some of the agreed contract terms.',
+      'يشتكي المستأجر من عدم التزام المكتب ببعض الشروط المتفق عليها في العقد.',
+    ),
     submittedAt: '2026-12-06',
     status: 'resolved',
     priority: 'low',
@@ -274,46 +313,52 @@ export const disputesData = [
     id: 4,
     disputeNumber: 'DSP-1004',
     bookingId: 'BK-1004',
-    complainant: 'نور حسن',
-    respondent: 'مكتب الساحل',
+    complainant: L('Noor Hassan', 'نور حسن'),
+    respondent: L('Coast Office', 'مكتب الساحل'),
     car: 'Mercedes C200 2023',
-    reason: 'تأخير في تسليم السيارة',
-    description: 'المستأجرة أفادت بأن السيارة لم تكن جاهزة في الموعد المحدد بالعقد.',
+    reason: L('Late vehicle handover', 'تأخير في تسليم السيارة'),
+    description: L(
+      'The renter reported that the car was not ready at the time specified in the contract.',
+      'أفادت المستأجرة بأن السيارة لم تكن جاهزة في الموعد المحدد بالعقد.',
+    ),
     submittedAt: '2026-12-09',
     status: 'pending',
     priority: 'medium',
   },
 ]
-export const insuranceData = [
+export const insuranceData: InsuranceRecord[] = [
   {
     id: 1,
-    company: "شركة الأمان للتأمين",
-    plan: "التأمين الشامل",
-    coverage: "حوادث، سرقة، وأضرار السيارة",
+    company: L("Al Aman Insurance", "شركة الأمان للتأمين"),
+    plan: L("Comprehensive insurance", "التأمين الشامل"),
+    coverage: L("Accidents, theft, and vehicle damage", "الحوادث والسرقة وأضرار السيارة"),
     deductible: 500000,
     price: 150000,
     status: "active",
-    exclusions: "الأضرار الناتجة عن الإهمال والقيادة خارج الطرق المسموحة",
+    exclusions: L(
+      "Damage caused by negligence or driving outside permitted roads",
+      "الأضرار الناتجة عن الإهمال والقيادة خارج الطرق المسموحة",
+    ),
   },
   {
     id: 2,
-    company: "شركة الثقة للتأمين",
-    plan: "التأمين ضد الغير",
-    coverage: "الأضرار التي تلحق بالطرف الآخر",
+    company: L("Al Thiqa Insurance", "شركة الثقة للتأمين"),
+    plan: L("Third-party insurance", "التأمين ضد الغير"),
+    coverage: L("Damage caused to a third party", "الأضرار التي تلحق بالطرف الآخر"),
     deductible: 200000,
     price: 80000,
     status: "active",
-    exclusions: "الأضرار التي تلحق بسيارة المستأجر",
+    exclusions: L("Damage to the renter's vehicle", "الأضرار التي تلحق بسيارة المستأجر"),
   },
   {
     id: 3,
-    company: "شركة الحماية للتأمين",
-    plan: "التأمين الأساسي",
-    coverage: "الأضرار الناتجة عن الحوادث",
+    company: L("Al Himaya Insurance", "شركة الحماية للتأمين"),
+    plan: L("Basic insurance", "التأمين الأساسي"),
+    coverage: L("Accident damage", "الأضرار الناتجة عن الحوادث"),
     deductible: 300000,
     price: 100000,
     status: "pending",
-    exclusions: "السرقة والأضرار الناتجة عن الكوارث الطبيعية",
+    exclusions: L("Theft and damage caused by natural disasters", "السرقة والأضرار الناتجة عن الكوارث الطبيعية"),
   },
 ];
 export const contractsData = [

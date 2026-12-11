@@ -1,7 +1,13 @@
 import { recentBookings } from "../../data/adminData";
 import { useState } from "react";
+import { useCopy, useI18n } from "@/i18n/context";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { formatDate } from "@/features/platform/components/pills";
 
 export default function BookingsPage() {
+  const t = useCopy().platform.admin.management.bookings;
+  const { lang } = useI18n();
+  useDocumentTitle(t.title);
   const [bookings, setBookings] = useState(recentBookings);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("all");
@@ -17,9 +23,9 @@ export default function BookingsPage() {
 
     const matchesSearch =
       booking.id.toLowerCase().includes(search) ||
-      booking.customer.toLowerCase().includes(search) ||
+      booking.customer[lang].toLowerCase().includes(search) ||
       booking.car.toLowerCase().includes(search) ||
-      booking.office.toLowerCase().includes(search);
+      booking.office[lang].toLowerCase().includes(search);
 
     const matchesStatus =
       selectedStatus === "all" || booking.status === selectedStatus;
@@ -29,16 +35,16 @@ export default function BookingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-forest">إدارة الحجوزات</h2>
+        <h2 className="text-2xl font-bold text-forest">{t.title}</h2>
 
         <p className="mt-2 text-sm text-sage">
-          عرض ومتابعة جميع الحجوزات في منصة MOVE
+          {t.subtitle}
         </p>
       </div>
       <div className="rounded-2xl border border-stone bg-white p-4">
         <input
           type="text"
-          placeholder="ابحث برقم الحجز أو اسم المستأجر أو السيارة..."
+          placeholder={t.search}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full rounded-xl border border-stone bg-linen px-4 py-3 text-sm outline-none transition focus:border-forest"
@@ -52,7 +58,7 @@ export default function BookingsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            الكل
+            {t.all}
           </button>
 
           <button
@@ -63,7 +69,7 @@ export default function BookingsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            مؤكدة
+            {t.confirmed}
           </button>
 
           <button
@@ -74,7 +80,7 @@ export default function BookingsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            قيد الانتظار
+            {t.pending}
           </button>
 
           <button
@@ -85,7 +91,7 @@ export default function BookingsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            مكتملة
+            {t.completed}
           </button>
 
           <button
@@ -96,20 +102,20 @@ export default function BookingsPage() {
                 : "border border-stone bg-linen text-sage"
             }`}
           >
-            ملغاة
+            {t.cancelled}
           </button>
         </div>
       </div>
       <div className="overflow-x-auto rounded-2xl border border-stone bg-white">
-        <table className="w-full min-w-[750px] text-right text-sm">
+        <table className="w-full min-w-[750px] text-start text-sm">
           <thead className="bg-linen text-sage">
             <tr>
-              <th className="p-4">رقم الحجز</th>
-              <th className="p-4">المستأجر</th>
-              <th className="p-4">السيارة</th>
-              <th className="p-4">المكتب</th>
-              <th className="p-4">تاريخ الحجز</th>
-              <th className="p-4">الحالة</th>
+              <th className="p-4">{t.number}</th>
+              <th className="p-4">{t.renter}</th>
+              <th className="p-4">{t.car}</th>
+              <th className="p-4">{t.office}</th>
+              <th className="p-4">{t.date}</th>
+              <th className="p-4">{t.status}</th>
             </tr>
           </thead>
 
@@ -118,13 +124,13 @@ export default function BookingsPage() {
               <tr key={booking.id} className="border-t border-stone">
                 <td className="p-4 font-semibold text-forest">{booking.id}</td>
 
-                <td className="p-4">{booking.customer}</td>
+                <td className="p-4">{booking.customer[lang]}</td>
 
                 <td className="p-4">{booking.car}</td>
 
-                <td className="p-4">{booking.office}</td>
+                <td className="p-4">{booking.office[lang]}</td>
 
-                <td className="p-4">{booking.date}</td>
+                <td className="p-4">{formatDate(booking.date, lang)}</td>
 
                 <td className="p-4">
                   <select
@@ -134,10 +140,10 @@ export default function BookingsPage() {
                     }
                     className="rounded-lg border border-stone bg-linen px-3 py-2 text-sm text-forest outline-none focus:border-forest"
                   >
-                    <option value="pending">قيد الانتظار</option>
-                    <option value="confirmed">مؤكد</option>
-                    <option value="completed">مكتمل</option>
-                    <option value="cancelled">ملغي</option>
+                    <option value="pending">{t.pending}</option>
+                    <option value="confirmed">{t.confirmed}</option>
+                    <option value="completed">{t.completed}</option>
+                    <option value="cancelled">{t.cancelled}</option>
                   </select>
                 </td>
               </tr>
@@ -145,7 +151,7 @@ export default function BookingsPage() {
             {filteredBookings.length === 0 && (
               <tr>
                 <td colSpan={6} className="p-8 text-center text-sm text-sage">
-                  لا توجد حجوزات مطابقة للبحث أو الفلترة.
+                  {t.noResults}
                 </td>
               </tr>
             )}
